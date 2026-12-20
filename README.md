@@ -13,3 +13,17 @@ npm run lint && npm run typecheck && npm test
 npm run ios      # needs Xcode + `bundle exec pod install` in ios/
 npm run android  # needs Android SDK / emulator
 ```
+
+## Configuration
+
+Build-time config comes from `react-native-config`. Copy `.env.example` to `.env.development`, `.env.staging` and `.env.production` (all gitignored) and select one with `ENVFILE`:
+
+```sh
+ENVFILE=.env.staging npm run android
+npm run check:release-env -- .env.production   # fails unless API_BASE_URL is https
+```
+
+- `API_BASE_URL`: iOS simulator `http://localhost:8000`; Android emulator is mapped from `localhost` to `10.0.2.2` automatically; a physical device needs your machine's LAN IP.
+- Cleartext HTTP is allowed in Android debug builds only (`android/app/src/debug`). iOS ATS stays strict; localhost development needs `NSAllowsLocalNetworking` (set in Info.plist).
+- Release builds throw at startup if `API_BASE_URL` is not https.
+- In dev builds `DebugSettingsScreen` lets you change the base URL at runtime (persisted). It is not wired into navigation yet; that comes with the navigation issue.

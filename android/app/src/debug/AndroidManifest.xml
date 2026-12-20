@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Debug builds only: allow cleartext HTTP to a local backend. Release keeps the default (HTTPS only). -->
+    <application
+        android:usesCleartextTraffic="true"
+        tools:targetApi="34"
+        tools:replace="android:usesCleartextTraffic" />
+</manifest>
