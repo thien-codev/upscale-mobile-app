@@ -6,7 +6,12 @@ import {getApiBaseUrl} from '@/config/env';
 import type {PickedMedia} from '@/media/limits';
 import type {EnhanceSettings} from '@/state/draft';
 import {addGuestJob} from '@/state/guestJobs';
+import {newIdempotencyKey, resumableUpload} from '@/upload/resumable';
+import {createDeviceTransport} from '@/upload/transport';
 import {uploadJobOnce, uploadWithRetry} from '@/upload/uploadJob';
+
+/** Files at least this big go through the resumable `/uploads` protocol. */
+export const RESUMABLE_MIN_BYTES = 10 * 1024 * 1024;
 
 export type UploadState =
   | {phase: 'idle'}
@@ -23,14 +28,16 @@ export function useUpload() {
     controller.current = ac;
     setState({phase: 'uploading', progress: 0});
     const token = getToken();
-    try {
-      const job = await uploadWithRetry({
+    const idempotencyKey = newIdempotencyKey();
+    const multipart = () =>
+      uploadWithRetry({
         attempt: () =>
           uploadJobOnce({
             baseUrl: getApiBaseUrl(),
             token,
             media,
             settings,
+            idempotencyKey,
             signal: ac.signal,
             onProgress: progress => setState({phase: 'uploading', progress}),
           }),
@@ -40,6 +47,33 @@ export function useUpload() {
           : undefined,
         onRetrying: attempt => setState({phase: 'retrying', attempt}),
       });
+    try {
+      let job: ProcessingJob;
+      if (media.sizeBytes >= RESUMABLE_MIN_BYTES) {
+        let created = false;
+        try {
+          job = await resumableUpload({
+            transport: createDeviceTransport(media.uri),
+            media,
+            settings,
+            idempotencyKey: token ? idempotencyKey : undefined,
+            signal: ac.signal,
+            onCreated: () => {
+              created = true;
+            },
+            onProgress: progress => setState({phase: 'uploading', progress}),
+          });
+        } catch (e) {
+          // An older server without /uploads: fall back to the single multipart request.
+          if (!created && e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501)) {
+            job = await multipart();
+          } else {
+            throw e;
+          }
+        }
+      } else {
+        job = await multipart();
+      }
       if (!token) {
         await addGuestJob({id: job.id, name: job.input_filename, createdAt: job.created_at});
       }

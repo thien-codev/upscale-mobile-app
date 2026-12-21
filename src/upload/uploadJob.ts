@@ -11,6 +11,8 @@ export type UploadArgs = {
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Same key across retries: the server returns the first job instead of charging twice. */
+  idempotencyKey?: string;
 };
 
 /**
@@ -37,6 +39,9 @@ export function uploadJobOnce(args: UploadArgs): Promise<ProcessingJob> {
     xhr.setRequestHeader('Accept', 'application/json');
     if (token) {
       xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    if (token && args.idempotencyKey) {
+      xhr.setRequestHeader('Idempotency-Key', args.idempotencyKey);
     }
     xhr.timeout = args.timeoutMs ?? 10 * 60 * 1000;
     xhr.upload.onprogress = e => {
