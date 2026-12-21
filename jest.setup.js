@@ -52,3 +52,12 @@ jest.mock('react-native-gesture-handler', () => {
   const {View} = require('react-native');
   return {__esModule: true, GestureHandlerRootView: View, GestureDetector: ({children}) => children, Gesture: {}};
 });
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {addEventListener: jest.fn(() => () => {}), fetch: jest.fn(async () => ({isConnected: true}))},
+  useNetInfo: () => ({isConnected: true, isInternetReachable: true}),
+}));
+jest.mock('@react-native-camera-roll/camera-roll', () => ({CameraRoll: {saveAsset: jest.fn()}}));
+jest.mock('react-native-blob-util', () => ({__esModule: true, default: {config: jest.fn()}}));
+jest.mock('react-native-share', () => ({__esModule: true, default: {open: jest.fn()}}));
+jest.mock('react-native-image-picker', () => ({launchImageLibrary: jest.fn()}));

@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {MIN_TOUCH, colors, fonts, radii} from '@/theme';
 
 type Props<T extends string | number> = {
-  options: {value: T; label: string; disabled?: boolean}[];
+  options: {value: T; label: string; disabled?: boolean; locked?: boolean}[];
   value: T;
   onChange: (v: T) => void;
   accessibilityLabel?: string;
@@ -19,10 +19,11 @@ export function SegmentedControl<T extends string | number>({options, value, onC
             key={String(o.value)}
             accessibilityRole="radio"
             accessibilityState={{selected, disabled: o.disabled}}
+            accessibilityHint={o.locked ? 'Requires signing in' : undefined}
             disabled={o.disabled}
             onPress={() => onChange(o.value)}
             style={[styles.item, selected && styles.selected, o.disabled && styles.disabled]}>
-            <Text style={[styles.label, selected && styles.labelSelected]}>{o.label}</Text>
+            <Text style={[styles.label, selected && styles.labelSelected]}>{o.locked ? `${o.label} 🔒` : o.label}</Text>
           </Pressable>
         );
       })}

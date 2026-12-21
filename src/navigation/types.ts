@@ -13,6 +13,7 @@ export type RootStackParamList = {
   Result: {jobId: string};
   SignIn: undefined;
   Register: undefined;
+  Transactions: undefined;
   DebugSettings: undefined;
 };
 

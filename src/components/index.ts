@@ -5,3 +5,5 @@ export * from './SegmentedControl';
 export * from './Text';
 export * from './TextField';
 export * from './Screen';
+export * from './CompareSlider';
+export * from './OfflineBanner';
