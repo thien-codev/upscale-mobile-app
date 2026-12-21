@@ -1,0 +1,54 @@
+/* eslint-env jest */
+jest.mock('react-native-keychain', () => {
+  let store = null;
+  return {
+    ACCESSIBLE: {AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'AccessibleAfterFirstUnlockThisDeviceOnly'},
+    setGenericPassword: jest.fn(async (u, p) => {
+      store = {username: u, password: p};
+      return true;
+    }),
+    getGenericPassword: jest.fn(async () => store || false),
+    resetGenericPassword: jest.fn(async () => {
+      store = null;
+      return true;
+    }),
+    __reset: () => {
+      store = null;
+    },
+  };
+});
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const data = new Map();
+  const api = {
+    getItem: jest.fn(async k => (data.has(k) ? data.get(k) : null)),
+    setItem: jest.fn(async (k, v) => {
+      data.set(k, v);
+    }),
+    removeItem: jest.fn(async k => {
+      data.delete(k);
+    }),
+  };
+  return {__esModule: true, default: api, ...api};
+});
+jest.mock('react-native-config', () => ({
+  __esModule: true,
+  default: {API_BASE_URL: 'http://localhost:8000', APP_ENV: 'development', STRIPE_PUBLISHABLE_KEY: ''},
+}));
+// Native Reanimated/Worklets cannot initialise under Jest: minimal stand-in for what the app uses.
+jest.mock('react-native-reanimated', () => {
+  const {View} = require('react-native');
+  return {
+    __esModule: true,
+    default: {View},
+    useSharedValue: v => ({value: v}),
+    useAnimatedStyle: fn => fn(),
+    useReducedMotion: () => false,
+    withRepeat: v => v,
+    withTiming: v => v,
+    cancelAnimation: () => {},
+  };
+});
+jest.mock('react-native-gesture-handler', () => {
+  const {View} = require('react-native');
+  return {__esModule: true, GestureHandlerRootView: View, GestureDetector: ({children}) => children, Gesture: {}};
+});
