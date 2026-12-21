@@ -42,6 +42,12 @@ export function createEndpoints(c: ApiClient) {
 
     register: (body: RegisterRequest) => c.request<TokenResponse>('POST', `${base}/auth/register`, {json: body}),
     login: (body: LoginRequest) => c.request<TokenResponse>('POST', `${base}/auth/login`, {json: body}),
+    /** Sign in with the ID token from the Google Sign-In SDK. */
+    googleToken: async (idToken: string) =>
+      parse(tokenSchema, await c.request('POST', `${base}/auth/google/token`, {json: {id_token: idToken}})),
+    /** Sign in with the identity token from Sign in with Apple (name is sent only on the first sign-in). */
+    appleSignIn: async (body: {identity_token: string; first_name?: string | null; last_name?: string | null}) =>
+      parse(tokenSchema, await c.request('POST', `${base}/auth/apple`, {json: body})),
     me: () => c.request<UserResponse>('GET', `${base}/auth/me`, {auth: 'required'}),
     logout: (refreshToken?: string | null) =>
       c.request<void>('POST', `${base}/auth/logout`, {auth: 'required', json: {refresh_token: refreshToken ?? ''}}),

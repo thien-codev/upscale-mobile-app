@@ -96,3 +96,20 @@ describe('uploadWithRetry', () => {
     expect(attempt).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('waitForTopUp', () => {
+  const {waitForTopUp} = require('../src/features/topUp');
+  const sleep = async () => undefined;
+  test('resolves with the new balance once it rises', async () => {
+    const balances = [10, 10, 110];
+    const getBalance = jest.fn(async () => balances.shift() ?? 110);
+    await expect(waitForTopUp({startBalance: 10, getBalance, sleep})).resolves.toBe(110);
+    expect(getBalance).toHaveBeenCalledTimes(3);
+  });
+  test('gives up when the balance never rises, and stops when cancelled', async () => {
+    const getBalance = jest.fn(async () => 10);
+    await expect(waitForTopUp({startBalance: 10, getBalance, sleep, attempts: 3})).resolves.toBeNull();
+    expect(getBalance).toHaveBeenCalledTimes(3);
+    await expect(waitForTopUp({startBalance: 10, getBalance, sleep, isCancelled: () => true})).resolves.toBeNull();
+  });
+});
