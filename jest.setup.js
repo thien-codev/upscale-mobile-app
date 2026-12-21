@@ -58,6 +58,13 @@ jest.mock('@react-native-community/netinfo', () => ({
   useNetInfo: () => ({isConnected: true, isInternetReachable: true}),
 }));
 jest.mock('@react-native-camera-roll/camera-roll', () => ({CameraRoll: {saveAsset: jest.fn()}}));
-jest.mock('react-native-blob-util', () => ({__esModule: true, default: {config: jest.fn()}}));
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: {
+    config: jest.fn(),
+    wrap: jest.fn(p => p),
+    fs: {unlink: jest.fn(async () => undefined), slice: jest.fn(async () => undefined), dirs: {CacheDir: '/cache'}},
+  },
+}));
 jest.mock('react-native-share', () => ({__esModule: true, default: {open: jest.fn()}}));
 jest.mock('react-native-image-picker', () => ({launchImageLibrary: jest.fn()}));

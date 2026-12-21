@@ -4,6 +4,7 @@ import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {ProcessingJob} from '@/api';
+import {purgeDownloads} from '@/features/download';
 import {api} from '@/api/instance';
 import {Button, Card, Screen, Text} from '@/components';
 import {jobPhase} from '@/features/jobStatus';
@@ -47,10 +48,12 @@ export default function HistoryScreen() {
       qc.setQueryData(['jobs'], ctx?.prev);
       Alert.alert('Could not delete', 'Please try again.');
     },
+    onSuccess: (_d, id) => purgeDownloads(id),
     onSettled: () => qc.invalidateQueries({queryKey: ['jobs']}),
   });
   const delAll = useMutation({
     mutationFn: () => api.deleteAllJobs(),
+    onSuccess: () => purgeDownloads(),
     onMutate: async () => {
       await qc.cancelQueries({queryKey: ['jobs']});
       const prev = qc.getQueryData<ProcessingJob[]>(['jobs']);

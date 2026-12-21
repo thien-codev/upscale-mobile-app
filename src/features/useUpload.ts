@@ -1,6 +1,7 @@
 import {useCallback, useRef, useState} from 'react';
 import {ApiError, type ProcessingJob} from '@/api';
 import {api} from '@/api/instance';
+import {userMessage} from '@/i18n/errors';
 import {getToken} from '@/auth/tokenState';
 import {getApiBaseUrl} from '@/config/env';
 import type {PickedMedia} from '@/media/limits';
@@ -84,11 +85,9 @@ export function useUpload() {
         setState({phase: 'idle'});
       } else {
         const message =
-          e instanceof ApiError
-            ? e.kind === 'unauthorized'
-              ? 'Sign in to use this upscale size.'
-              : e.message
-            : 'Upload failed. Try again.';
+          e instanceof ApiError && e.kind === 'unauthorized' && !token
+            ? 'Sign in to use this upscale size.'
+            : userMessage(e, 'Upload failed. Try again.');
         setState({phase: 'error', message});
       }
       return null;

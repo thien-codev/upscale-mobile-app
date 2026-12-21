@@ -5,6 +5,20 @@ import {ApiError} from '@/api';
 import {getToken} from '@/auth/tokenState';
 import {getApiBaseUrl} from '@/config/env';
 
+// Result files cached on the device are tracked so they can be removed on sign-out and when a job is deleted.
+const cached = new Map<string, string>(); // jobId -> file path
+
+/** Deletes the cached result of one job (or of every job when no id is given). Never throws. */
+export async function purgeDownloads(jobId?: string): Promise<void> {
+  const entries = jobId ? [...cached].filter(([id]) => id === jobId) : [...cached];
+  await Promise.all(
+    entries.map(async ([id, path]) => {
+      cached.delete(id);
+      await ReactNativeBlobUtil.fs.unlink(path).catch(() => undefined);
+    }),
+  );
+}
+
 export type DownloadedResult = {path: string; uri: string; mimeType: string};
 
 /** Streams the result to the cache directory with progress. The endpoint needs a bearer token. */
@@ -38,6 +52,7 @@ export async function downloadResult(
     if (!path) {
       throw new ApiError('client', 'Could not save the download');
     }
+    cached.set(jobId, path);
     const isVideo = ['mp4', 'mov'].includes(opts.extension);
     return {path, uri: `file://${path}`, mimeType: isVideo ? 'video/mp4' : `image/${opts.extension === 'jpg' ? 'jpeg' : opts.extension}`};
   } catch (e) {
