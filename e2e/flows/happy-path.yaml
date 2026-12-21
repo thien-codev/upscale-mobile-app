@@ -1,0 +1,47 @@
+appId: com.upscaleapp
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Upscale Images & Videos with AI"
+- takeScreenshot: 01-home
+- tapOn: "Choose a photo or video"
+# Android system photo picker: pick the first (seeded) image.
+- tapOn:
+    id: ".*:id/icon_thumbnail"
+    index: 0
+- assertVisible: "sample.jpg"
+- takeScreenshot: 02-file-chosen
+- tapOn: "Continue to settings"
+- assertVisible: "Upscaling factor"
+- takeScreenshot: 03-enhance-guest
+- tapOn: "4x.*"
+- assertVisible: "Sign in"
+- takeScreenshot: 04-sign-in-prompt
+- tapOn: "Email"
+- inputText: "alex@example.com"
+- tapOn: "Password"
+- inputText: "Secret123"
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    index: 1
+- assertVisible: "Upscaling factor"
+- tapOn: "4x"
+- assertVisible: "Estimated cost.*"
+- takeScreenshot: 05-enhance-signed-in
+- tapOn: "Enhance"
+- extendedWaitUntil:
+    visible: "Enhancing your file"
+    timeout: 30000
+- takeScreenshot: 06-processing
+- extendedWaitUntil:
+    visible: "Save to library"
+    timeout: 90000
+- takeScreenshot: 07-result
+- tapOn: "Process another file"
+- tapOn: "History"
+- assertVisible: "sample.jpg"
+- takeScreenshot: 08-history
+- tapOn: "Account"
+- assertVisible: "Credits"
+- takeScreenshot: 09-account
