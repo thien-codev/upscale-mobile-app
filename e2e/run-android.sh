@@ -20,6 +20,14 @@ adb shell screenrecord --size 540x1170 --bit-rate 3000000 /sdcard/flow.mp4 &
 REC=$!
 maestro test e2e/flows/happy-path.yaml --format junit --output "$OUT/maestro-report.xml" --test-output-dir "$OUT/screenshots"
 STATUS=$?
+if [ $STATUS -ne 0 ]; then
+  echo "=== DIAGNOSTICS: visible UI text ==="
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"' | head -40
+  echo "=== DIAGNOSTICS: app errors from logcat ==="
+  adb logcat -d | grep -E "FATAL|AndroidRuntime|ReactNativeJS|ReactNative:|UnsatisfiedLink|Invariant" | tail -60
+  echo "=== DIAGNOSTICS: metro log tail ==="
+  tail -30 "$OUT/metro.log"
+fi
 adb shell pkill -2 screenrecord; sleep 2
 adb pull /sdcard/flow.mp4 "$OUT/flow-android-emulator.mp4" || true
 adb logcat -d -t 3000 > "$OUT/logcat.txt" || true
