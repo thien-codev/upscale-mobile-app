@@ -27,3 +27,7 @@ npm run check:release-env -- .env.production   # fails unless API_BASE_URL is ht
 - Cleartext HTTP is allowed in Android debug builds only (`android/app/src/debug`). iOS ATS stays strict; localhost development needs `NSAllowsLocalNetworking` (set in Info.plist).
 - Release builds throw at startup if `API_BASE_URL` is not https.
 - In dev builds `DebugSettingsScreen` lets you change the base URL at runtime (persisted). It is not wired into navigation yet; that comes with the navigation issue.
+
+## API client
+
+`docs/openapi.json` is the Upscale API spec (0.1.0). `npm run api:generate` regenerates `src/api/schema.d.ts` from it. Use `createApiClient` + `createEndpoints` from `src/api`. The spec leaves wallet, estimate, supported-scales and transactions responses untyped, so those are validated with zod in `src/api/schemas.ts`. `/jobs/debug-create` is intentionally not exposed.
