@@ -20,6 +20,11 @@ export type ApiClientConfig = {
   getToken: () => string | null | Promise<string | null>;
   /** Called at most once per burst of 401s on authenticated requests. */
   onUnauthorized?: () => void;
+  /**
+   * Exchanges the refresh token for a new access token (and stores it so `getToken` returns it).
+   * Returns the new token, or null when the session cannot be refreshed. Calls are shared.
+   */
+  refresh?: () => Promise<string | null>;
   defaultTimeoutMs?: number;
   fetchImpl?: typeof fetch;
 };
@@ -30,11 +35,20 @@ export function createApiClient(config: ApiClientConfig) {
   const doFetch = config.fetchImpl ?? fetch;
   const defaultTimeout = config.defaultTimeoutMs ?? 30000;
   let unauthorizedFired = false;
+  let refreshing: Promise<string | null> | null = null;
+
+  function refreshOnce(): Promise<string | null> {
+    refreshing ??= config.refresh!().catch(() => null).finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
 
   async function request<T = unknown>(
     method: string,
     path: string,
     opts: RequestOptions = {},
+    retried = false,
   ): Promise<T> {
     const auth = opts.auth ?? 'none';
     const token = auth === 'none' ? null : await config.getToken();
@@ -118,6 +132,12 @@ export function createApiClient(config: ApiClientConfig) {
     }
     if (!res.ok) {
       const err = errorFromResponse(res.status, data);
+      if (err.kind === 'unauthorized' && token && !retried && config.refresh) {
+        // Access tokens are short-lived: refresh once and replay the request.
+        if (await refreshOnce()) {
+          return request<T>(method, path, opts, true);
+        }
+      }
       if (err.kind === 'unauthorized' && token && !unauthorizedFired) {
         unauthorizedFired = true;
         config.onUnauthorized?.();

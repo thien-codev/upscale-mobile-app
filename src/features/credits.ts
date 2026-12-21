@@ -21,7 +21,7 @@ export const estimateCredits = (e: unknown) =>
   firstNumber(e, ['estimated_credits', 'total_credits', 'credits_required', 'credits', 'total', 'cost']);
 
 export const walletBalance = (w: unknown) =>
-  firstNumber(w, ['balance', 'credits', 'available_credits', 'available', 'credit_balance']);
+  firstNumber(w, ['total_credits', 'balance', 'credits', 'available_credits', 'available', 'credit_balance']);
 
 export function formatCredits(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);

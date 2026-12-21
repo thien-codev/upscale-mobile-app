@@ -1,19 +1,19 @@
 /* eslint-env jest */
 jest.mock('react-native-keychain', () => {
-  let store = null;
+  const store = {};
   return {
     ACCESSIBLE: {AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'AccessibleAfterFirstUnlockThisDeviceOnly'},
-    setGenericPassword: jest.fn(async (u, p) => {
-      store = {username: u, password: p};
+    setGenericPassword: jest.fn(async (u, p, o) => {
+      store[(o && o.service) || ''] = {username: u, password: p};
       return true;
     }),
-    getGenericPassword: jest.fn(async () => store || false),
-    resetGenericPassword: jest.fn(async () => {
-      store = null;
+    getGenericPassword: jest.fn(async o => store[(o && o.service) || ''] || false),
+    resetGenericPassword: jest.fn(async o => {
+      delete store[(o && o.service) || ''];
       return true;
     }),
     __reset: () => {
-      store = null;
+      Object.keys(store).forEach(k => delete store[k]);
     },
   };
 });

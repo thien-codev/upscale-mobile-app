@@ -3,7 +3,11 @@ import type {components} from './schema';
 import {ApiError} from './errors';
 import {ApiClient, RequestOptions} from './client';
 import {
+  type TokenResponse,
+  checkoutSchema,
   estimateSchema,
+  plansSchema,
+  tokenSchema,
   supportedScalesSchema,
   transactionsSchema,
   walletSchema,
@@ -14,7 +18,6 @@ export * from './errors';
 export * from './schemas';
 
 type S = components['schemas'];
-export type TokenResponse = S['TokenResponse'];
 export type UserResponse = S['UserResponse'];
 export type ProcessingJob = S['ProcessingJobResponse'];
 export type RegisterRequest = S['UserRegisterRequest'];
@@ -40,7 +43,11 @@ export function createEndpoints(c: ApiClient) {
     register: (body: RegisterRequest) => c.request<TokenResponse>('POST', `${base}/auth/register`, {json: body}),
     login: (body: LoginRequest) => c.request<TokenResponse>('POST', `${base}/auth/login`, {json: body}),
     me: () => c.request<UserResponse>('GET', `${base}/auth/me`, {auth: 'required'}),
-    logout: () => c.request<void>('POST', `${base}/auth/logout`, {auth: 'required'}),
+    logout: (refreshToken?: string | null) =>
+      c.request<void>('POST', `${base}/auth/logout`, {auth: 'required', json: {refresh_token: refreshToken ?? ''}}),
+    /** Rotates the pair: the old refresh token is dead after this call. */
+    refresh: async (refreshToken: string) =>
+      parse(tokenSchema, await c.request('POST', `${base}/auth/refresh`, {json: {refresh_token: refreshToken}})),
 
     supportedScales: async (fileType: 'image' | 'video', o?: RequestOptions) =>
       parse(
@@ -51,8 +58,8 @@ export function createEndpoints(c: ApiClient) {
     /** Guests may create scale-2 jobs; higher scales need a token, so it is sent when present. */
     createJob: (form: FormData, o?: RequestOptions) =>
       c.request<ProcessingJob>('POST', `${base}/jobs`, {...o, multipart: form, auth: 'optional', timeoutMs: o?.timeoutMs ?? 10 * 60 * 1000}),
-    listJobs: (limit = 50, o?: RequestOptions) =>
-      c.request<ProcessingJob[]>('GET', `${base}/jobs`, {...o, query: {limit}, auth: 'required'}),
+    listJobs: (limit = 50, cursor?: string, o?: RequestOptions) =>
+      c.request<{items: ProcessingJob[]; next_cursor?: string | null}>('GET', `${base}/jobs`, {...o, query: {limit, cursor}, auth: 'required'}),
     deleteAllJobs: () => c.request('DELETE', `${base}/jobs`, {auth: 'required'}),
     getJob: (id: string, o?: RequestOptions) =>
       c.request<ProcessingJob>('GET', `${base}/jobs/${id}`, {...o, auth: 'optional'}),
@@ -65,10 +72,15 @@ export function createEndpoints(c: ApiClient) {
         estimateSchema,
         await c.request('POST', `${base}/jobs/credits/estimate`, {...o, form: form as Record<string, string | number | boolean | undefined>}),
       ),
-    transactions: async (limit = 50, offset = 0) =>
+    transactions: async (limit = 50, cursor?: string) =>
       parse(
         transactionsSchema,
-        await c.request('GET', `${base}/jobs/credits/transactions`, {query: {limit, offset}, auth: 'required'}),
+        await c.request('GET', `${base}/jobs/credits/transactions`, {query: {limit, cursor}, auth: 'required'}),
       ),
+
+    plans: async () => parse(plansSchema, await c.request('GET', `${base}/billing/plans`)),
+    /** Stripe Checkout (hosted page): open `checkout_url` in the system browser. */
+    checkoutCredits: async (pack: string) =>
+      parse(checkoutSchema, await c.request('POST', `${base}/billing/checkout`, {auth: 'required', json: {kind: 'credits', pack}})),
   };
 }

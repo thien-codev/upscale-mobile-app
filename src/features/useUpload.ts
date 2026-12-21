@@ -36,7 +36,7 @@ export function useUpload() {
           }),
         // Signed-in only: the list endpoint needs auth.
         findExisting: token
-          ? async since => (await api.listJobs(5)).find(j => j.input_filename === media.name && Date.parse(j.created_at) >= since)
+          ? async since => (await api.listJobs(5)).items.find(j => j.input_filename === media.name && Date.parse(j.created_at) >= since)
           : undefined,
         onRetrying: attempt => setState({phase: 'retrying', attempt}),
       });

@@ -27,7 +27,7 @@ export default function HistoryScreen() {
     }, [authed]),
   );
 
-  const list = useQuery({queryKey: ['jobs'], queryFn: () => api.listJobs(HISTORY_LIMIT), enabled: authed});
+  const list = useQuery({queryKey: ['jobs'], queryFn: async () => (await api.listJobs(HISTORY_LIMIT)).items, enabled: authed});
   const guestResults = useQueries({
     queries: guestJobs.map(g => ({queryKey: ['job', g.id], queryFn: () => api.getJob(g.id), enabled: !authed})),
   });
