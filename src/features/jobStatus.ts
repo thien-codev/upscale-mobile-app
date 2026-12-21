@@ -31,10 +31,13 @@ export function jobPhase(status: string): JobPhase {
 
 export const isTerminal = (status: string) => ['completed', 'failed', 'cancelled'].includes(jobPhase(status));
 
-/** 2 s for the first 30 s, 5 s until 2 min, then 10 s; +/-10% jitter via `rand` (0..1). */
-export function pollIntervalMs(elapsedMs: number, rand: number = Math.random()): number {
-  const base = elapsedMs < 30_000 ? 2000 : elapsedMs < 120_000 ? 5000 : 10_000;
-  return Math.round(base * (0.9 + rand * 0.2));
+/**
+ * 2 s for the first 30 s, 5 s until 2 min, then 10 s. Deliberately deterministic: react-query
+ * restarts its interval timer whenever this value changes between renders, so random jitter would
+ * keep resetting the timer and the next poll would never fire.
+ */
+export function pollIntervalMs(elapsedMs: number): number {
+  return elapsedMs < 30_000 ? 2000 : elapsedMs < 120_000 ? 5000 : 10_000;
 }
 
 export function formatDuration(seconds: number): string {

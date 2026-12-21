@@ -48,6 +48,13 @@ export default function EnhanceScreen() {
   });
   const wallet = useQuery({queryKey: ['wallet'], queryFn: api.wallet, enabled: authed});
 
+  // Guests can only use the free 2x tier; never leave a locked size selected.
+  useEffect(() => {
+    if (!authed && settings.scale > 2) {
+      patchSettings({scale: 2});
+    }
+  }, [authed, settings.scale, patchSettings]);
+
   if (!media) {
     return (
       <Screen>

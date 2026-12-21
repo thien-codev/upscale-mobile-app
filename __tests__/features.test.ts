@@ -36,12 +36,13 @@ describe('job status', () => {
     expect(isTerminal('canceled')).toBe(true);
     expect(isTerminal('mystery')).toBe(false); // unknown keeps polling
   });
-  test('poll interval backs off with jitter bounds', () => {
-    expect(pollIntervalMs(0, 0.5)).toBe(2000);
-    expect(pollIntervalMs(60_000, 0.5)).toBe(5000);
-    expect(pollIntervalMs(300_000, 0.5)).toBe(10_000);
-    expect(pollIntervalMs(0, 0)).toBe(1800);
-    expect(pollIntervalMs(0, 1)).toBe(2200);
+  test('poll interval backs off and is stable between calls', () => {
+    expect(pollIntervalMs(0)).toBe(2000);
+    expect(pollIntervalMs(29_999)).toBe(2000);
+    expect(pollIntervalMs(60_000)).toBe(5000);
+    expect(pollIntervalMs(300_000)).toBe(10_000);
+    // Must not be random: a changing value restarts react-query's timer on every render.
+    expect(pollIntervalMs(1000)).toBe(pollIntervalMs(1000));
   });
   test('formats durations', () => {
     expect(formatDuration(45)).toBe('45s');
