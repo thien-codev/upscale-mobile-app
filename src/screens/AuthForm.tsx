@@ -1,0 +1,145 @@
+import React, {useRef, useState} from 'react';
+import {Pressable, StyleSheet, View, type TextInputInstance} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import {ApiError, type TokenResponse} from '@/api';
+import {api} from '@/api/instance';
+import {validateEmail, validatePassword, validateUsername} from '@/auth/validation';
+import {Button, Screen, Text, TextField} from '@/components';
+import {useSession} from '@/state/session';
+import {colors} from '@/theme';
+
+type Props = {mode: 'signin' | 'register'};
+
+/** Shared form for the Sign in (design 07) and Create account screens. */
+export default function AuthForm({mode}: Props) {
+  const nav = useNavigation();
+  const signIn = useSession(s => s.signIn);
+  const register = mode === 'register';
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState('');
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [formError, setFormError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const usernameRef = useRef<TextInputInstance>(null);
+
+  const submit = async () => {
+    const next = {
+      email: validateEmail(email),
+      // Sign in only checks presence; the server owns credential rules.
+      password: register ? validatePassword(password) : password ? undefined : 'Enter your password',
+      username: register ? validateUsername(username) : undefined,
+    };
+    setErrors(next);
+    setFormError(undefined);
+    if (next.email || next.password || next.username) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const t: TokenResponse = register
+        ? await api.register({email: email.trim(), password, username: username.trim() || null})
+        : await api.login({email: email.trim(), password});
+      await signIn(t);
+      nav.getParent()?.goBack?.() ?? nav.goBack();
+    } catch (e) {
+      if (e instanceof ApiError && e.kind === 'validation') {
+        setErrors(
+          Object.fromEntries(Object.entries(e.fieldErrors).map(([k, v]) => [k, v.join(', ')])),
+        );
+      } else if (e instanceof ApiError && (e.kind === 'unauthorized' || e.kind === 'client')) {
+        setFormError(register ? e.message : 'Incorrect email or password');
+      } else {
+        setFormError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to Account" onPress={() => nav.goBack()} style={styles.link}>
+        <Text variant="strong" style={styles.back}>
+          ← Account
+        </Text>
+      </Pressable>
+      <Text variant="eyebrow" muted>
+        Account
+      </Text>
+      <Text variant="hero" accessibilityRole="header">
+        {register ? 'Create account' : 'Sign in'}
+      </Text>
+      <Text variant="small" muted>
+        Sign in to keep your results and see your processing history.
+      </Text>
+      <TextField
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        error={errors.email}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        textContentType="username"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        placeholder="you@example.com"
+      />
+      <TextField
+        ref={passwordRef}
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        error={errors.password}
+        secureTextEntry
+        autoComplete={register ? 'new-password' : 'current-password'}
+        textContentType={register ? 'newPassword' : 'password'}
+        returnKeyType={register ? 'next' : 'go'}
+        onSubmitEditing={register ? () => usernameRef.current?.focus() : submit}
+        placeholder="Password"
+      />
+      {register ? (
+        <>
+          <Text variant="small" muted>
+            At least 8 characters, with one uppercase letter and one digit.
+          </Text>
+          <TextField
+            ref={usernameRef}
+            label="Username (optional)"
+            value={username}
+            onChangeText={setUsername}
+            error={errors.username}
+            autoCapitalize="none"
+            autoComplete="username-new"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
+        </>
+      ) : null}
+      {formError ? (
+        <Text variant="small" style={{color: colors.danger}} accessibilityLiveRegion="polite">
+          {formError}
+        </Text>
+      ) : null}
+      <Button title={register ? 'Create account' : 'Sign in'} onPress={submit} loading={busy} />
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.link}
+          onPress={() => (register ? nav.goBack() : nav.navigate('Register'))}>
+          <Text variant="small" muted>
+            {register ? 'Have an account? Sign in' : 'New here? Create an account'}
+          </Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  link: {minHeight: 44, justifyContent: 'center'},
+  back: {color: colors.primaryDark},
+  footer: {flexDirection: 'row', justifyContent: 'space-between'},
+});

@@ -1,0 +1,59 @@
+import {setToken, getToken, fireUnauthorized} from '../src/auth/tokenState';
+import {saveToken, loadToken} from '../src/auth/tokenStorage';
+
+import {api} from '../src/api/instance';
+import {useSession} from '../src/state/session';
+
+jest.mock('../src/api/instance', () => ({
+  api: {me: jest.fn(), logout: jest.fn()},
+  apiClient: {resetUnauthorized: jest.fn()},
+}));
+
+const user = {id: '1', email: 'a@b.co', username: null, created_at: '2026-01-01T00:00:00Z'};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setToken(null);
+  useSession.setState({status: 'loading', user: null, sessionExpired: false});
+});
+
+test('bootstrap without a stored token continues as guest', async () => {
+  await useSession.getState().bootstrap();
+  expect(useSession.getState().status).toBe('guest');
+  expect(api.me).not.toHaveBeenCalled();
+});
+
+test('bootstrap validates a stored token with /me', async () => {
+  await saveToken('tok', 3600);
+  (api.me as jest.Mock).mockResolvedValue(user);
+  await useSession.getState().bootstrap();
+  expect(useSession.getState().status).toBe('authed');
+  expect(getToken()).toBe('tok');
+});
+
+test('a failed /me clears the stored token and continues as guest', async () => {
+  await saveToken('tok', 3600);
+  (api.me as jest.Mock).mockRejectedValue(new Error('x'));
+  await useSession.getState().bootstrap();
+  expect(useSession.getState().status).toBe('guest');
+  expect(await loadToken()).toBeNull();
+});
+
+test('sign out clears state even if the server call fails', async () => {
+  (api.me as jest.Mock).mockResolvedValue(user);
+  await useSession.getState().signIn({access_token: 'tok', expires_in: 60, token_type: 'bearer'});
+  (api.logout as jest.Mock).mockRejectedValue(new Error('offline'));
+  await useSession.getState().signOut();
+  expect(useSession.getState().status).toBe('guest');
+  expect(getToken()).toBeNull();
+  expect(await loadToken()).toBeNull();
+});
+
+test('a 401 ends the session once and flags it expired', async () => {
+  (api.me as jest.Mock).mockResolvedValue(user);
+  await useSession.getState().signIn({access_token: 'tok', expires_in: 60, token_type: 'bearer'});
+  fireUnauthorized();
+  await new Promise<void>(r => setImmediate(() => r()));
+  expect(useSession.getState().status).toBe('guest');
+  expect(useSession.getState().sessionExpired).toBe(true);
+});
