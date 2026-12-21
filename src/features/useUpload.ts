@@ -18,7 +18,7 @@ export type UploadState =
   | {phase: 'idle'}
   | {phase: 'uploading'; progress: number}
   | {phase: 'retrying'; attempt: number}
-  | {phase: 'error'; message: string};
+  | {phase: 'error'; message: string; code?: string};
 
 export function useUpload() {
   const [state, setState] = useState<UploadState>({phase: 'idle'});
@@ -88,7 +88,7 @@ export function useUpload() {
           e instanceof ApiError && e.kind === 'unauthorized' && !token
             ? 'Sign in to use this upscale size.'
             : userMessage(e, 'Upload failed. Try again.');
-        setState({phase: 'error', message});
+        setState({phase: 'error', message, code: e instanceof ApiError ? e.code : undefined});
       }
       return null;
     } finally {
