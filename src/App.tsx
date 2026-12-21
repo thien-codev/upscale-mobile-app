@@ -13,6 +13,7 @@ import UpdateRequiredScreen from '@/screens/UpdateRequiredScreen';
 import {purgeDownloads} from '@/features/download';
 import {RootNavigator} from '@/navigation/RootNavigator';
 import {registerSignOutCleanup, useSession} from '@/state/session';
+import {useAppConfig} from '@/state/appConfig';
 import {useDraft} from '@/state/draft';
 import {colors} from '@/theme';
 
@@ -48,6 +49,7 @@ export default function App() {
       // Best effort: an unreachable server or an older backend without /app/config never blocks the app.
       fetchAppConfig()
         .then(c => {
+          useAppConfig.setState({config: c});
           if (needsUpdate(APP_VERSION, c.minimum_app_version)) {
             setUpdate({storeUrl: Platform.OS === 'ios' ? c.ios_store_url : c.android_store_url});
           }

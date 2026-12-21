@@ -68,3 +68,16 @@ jest.mock('react-native-blob-util', () => ({
 }));
 jest.mock('react-native-share', () => ({__esModule: true, default: {open: jest.fn()}}));
 jest.mock('react-native-image-picker', () => ({launchImageLibrary: jest.fn()}));
+
+jest.mock('@react-native-google-signin/google-signin', () => ({
+  GoogleSignin: {configure: jest.fn(), hasPlayServices: jest.fn(async () => true), signIn: jest.fn()},
+}));
+jest.mock('@invertase/react-native-apple-authentication', () => ({
+  appleAuth: {
+    isSupported: true,
+    performRequest: jest.fn(),
+    Operation: {LOGIN: 0},
+    Scope: {EMAIL: 0, FULL_NAME: 1},
+    Error: {CANCELED: '1001'},
+  },
+}));
