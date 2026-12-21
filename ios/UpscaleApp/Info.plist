@@ -28,14 +28,15 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your enhanced photos and videos to your library.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -55,7 +56,7 @@
 			</array>
 		</dict>
 	</dict>
-  <key>RCTUseAssetCatalog</key>
+	<key>RCTUseAssetCatalog</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
@@ -76,5 +77,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BarlowCondensed_600SemiBold.ttf</string>
+		<string>Barlow_600SemiBold.ttf</string>
+		<string>BarlowCondensed_400Regular.ttf</string>
+		<string>Barlow_400Regular.ttf</string>
+		<string>Barlow_500Medium.ttf</string>
+	</array>
 </dict>
 </plist>
