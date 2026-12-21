@@ -2,7 +2,8 @@ import {setToken, getToken, fireUnauthorized} from '../src/auth/tokenState';
 import {saveToken, loadToken, saveRefreshToken, loadRefreshToken} from '../src/auth/tokenStorage';
 
 import {api} from '../src/api/instance';
-import {useSession} from '../src/state/session';
+import {ApiError} from '../src/api';
+import {useSession, whenSessionValidated} from '../src/state/session';
 
 jest.mock('../src/api/instance', () => ({
   api: {me: jest.fn(), logout: jest.fn(), refresh: jest.fn()},
@@ -27,14 +28,34 @@ test('bootstrap validates a stored token with /me', async () => {
   await saveToken('tok', 3600);
   (api.me as jest.Mock).mockResolvedValue(user);
   await useSession.getState().bootstrap();
+  // The app is usable at once; /me fills in the profile afterwards.
   expect(useSession.getState().status).toBe('authed');
   expect(getToken()).toBe('tok');
+  await whenSessionValidated();
+  expect(useSession.getState().user).toEqual(user);
 });
 
-test('a failed /me clears the stored token and continues as guest', async () => {
+test('startup does not wait for /me', async () => {
   await saveToken('tok', 3600);
-  (api.me as jest.Mock).mockRejectedValue(new Error('x'));
+  (api.me as jest.Mock).mockReturnValue(new Promise(() => undefined)); // never answers
   await useSession.getState().bootstrap();
+  expect(useSession.getState().status).toBe('authed');
+});
+
+test('an unreachable server keeps the saved session', async () => {
+  await saveToken('tok', 3600);
+  (api.me as jest.Mock).mockRejectedValue(new ApiError('network', 'offline'));
+  await useSession.getState().bootstrap();
+  await whenSessionValidated();
+  expect(useSession.getState().status).toBe('authed');
+  expect(await loadToken()).toBe('tok');
+});
+
+test('a rejected token (401) clears the stored token and continues as guest', async () => {
+  await saveToken('tok', 3600);
+  (api.me as jest.Mock).mockRejectedValue(new ApiError('unauthorized', 'no', {status: 401}));
+  await useSession.getState().bootstrap();
+  await whenSessionValidated();
   expect(useSession.getState().status).toBe('guest');
   expect(await loadToken()).toBeNull();
 });
@@ -63,6 +84,7 @@ test('bootstrap with an expired access token refreshes and rotates the refresh t
   (api.refresh as jest.Mock).mockResolvedValue({access_token: 'new', expires_in: 900, refresh_token: 'r2', refresh_expires_in: 3600});
   (api.me as jest.Mock).mockResolvedValue(user);
   await useSession.getState().bootstrap();
+  await whenSessionValidated();
   expect(api.refresh).toHaveBeenCalledWith('r1');
   expect(useSession.getState().status).toBe('authed');
   expect(await loadToken()).toBe('new');

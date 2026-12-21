@@ -19,11 +19,13 @@ export class ApiError extends Error {
   readonly details?: Record<string, unknown> | null;
   /** For 422: field name (last element of `loc`) to messages. */
   readonly fieldErrors: Record<string, string[]>;
+  /** Seconds from a `Retry-After` header (429/503), when sent. */
+  readonly retryAfterSeconds?: number;
 
   constructor(
     kind: ApiErrorKind,
     message: string,
-    opts: {status?: number; fieldErrors?: Record<string, string[]>; code?: string; details?: Record<string, unknown> | null} = {},
+    opts: {status?: number; fieldErrors?: Record<string, string[]>; code?: string; details?: Record<string, unknown> | null; retryAfterSeconds?: number} = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -32,6 +34,7 @@ export class ApiError extends Error {
     this.code = opts.code;
     this.details = opts.details;
     this.fieldErrors = opts.fieldErrors ?? {};
+    this.retryAfterSeconds = opts.retryAfterSeconds;
   }
 }
 
@@ -67,9 +70,19 @@ function readBody(body: unknown): {text?: string; code?: string; details?: Recor
   return {text: typeof detail === 'string' ? detail : undefined, fields: fieldErrorsFromDetail(detail)};
 }
 
-export function errorFromResponse(status: number, body: unknown): ApiError {
+/** `Retry-After` is either a number of seconds or an HTTP date. Returns whole seconds (capped at 1 hour). */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const n = Number(value);
+  const secs = Number.isFinite(n) ? n : (Date.parse(value) - now) / 1000;
+  return Number.isFinite(secs) && secs >= 0 ? Math.min(Math.ceil(secs), 3600) : undefined;
+}
+
+export function errorFromResponse(status: number, body: unknown, retryAfter?: string | null): ApiError {
   const {text, code, details, fields} = readBody(body);
-  const o = {status, code, details};
+  const o = {status, code, details, retryAfterSeconds: parseRetryAfter(retryAfter)};
   if (status === 422) {
     return new ApiError('validation', text ?? 'Please check the highlighted fields', {...o, fieldErrors: fields});
   }

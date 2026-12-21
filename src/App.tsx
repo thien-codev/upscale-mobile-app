@@ -11,6 +11,8 @@ import {APP_VERSION, fetchAppConfig, needsUpdate} from '@/config/appConfig';
 import {loadApiBaseUrlOverride} from '@/config/env';
 import UpdateRequiredScreen from '@/screens/UpdateRequiredScreen';
 import {purgeDownloads} from '@/features/download';
+import {pruneCaches} from '@/features/storage';
+import {listGuestJobs} from '@/state/guestJobs';
 import {RootNavigator} from '@/navigation/RootNavigator';
 import {registerSignOutCleanup, useSession} from '@/state/session';
 import {useAppConfig} from '@/state/appConfig';
@@ -46,6 +48,8 @@ export default function App() {
     // Splash stays up until the API base URL override (dev) and session are resolved.
     loadApiBaseUrlOverride().finally(() => {
       useSession.getState().bootstrap();
+      listGuestJobs().catch(() => undefined); // loads guest job tokens into memory
+      pruneCaches().catch(() => undefined); // keep downloaded results and picker copies bounded
       // Best effort: an unreachable server or an older backend without /app/config never blocks the app.
       fetchAppConfig()
         .then(c => {

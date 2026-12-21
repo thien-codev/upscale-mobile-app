@@ -1,6 +1,6 @@
 import {create} from 'zustand';
 import {api, apiClient} from '@/api/instance';
-import type {TokenResponse, UserResponse} from '@/api';
+import {ApiError, type TokenResponse, type UserResponse} from '@/api';
 import {setRefreshHandler} from '@/auth/tokenState';
 import {setToken, setUnauthorizedHandler} from '@/auth/tokenState';
 import {
@@ -25,6 +25,10 @@ type SessionState = {
   clearExpiredNotice: () => void;
 };
 
+/** Resolves when the background `/auth/me` check started by `bootstrap` has finished (used by tests). */
+let validation: Promise<void> = Promise.resolve();
+export const whenSessionValidated = () => validation;
+
 /** Hooks other modules can register to drop cached user data on sign-out. */
 const onSignedOut: (() => void)[] = [];
 export const registerSignOutCleanup = (fn: () => void) => onSignedOut.push(fn);
@@ -43,17 +47,22 @@ export const useSession = create<SessionState>(set => ({
       set({status: 'guest', user: null});
       return;
     }
+    // Do not wait for the network: show the app as signed in at once and confirm in the background.
+    // An unreachable server keeps the saved session; only a definitive 401 ends it.
     setToken(token);
-    try {
-      const user = await api.me();
-      set({status: 'authed', user});
-    } catch {
-      // Invalid or unreachable: continue as guest. A 401 already cleared state via the handler.
-      setToken(null);
-      await clearToken();
-      await clearRefreshToken();
-      set({status: 'guest', user: null});
-    }
+    set({status: 'authed', user: null});
+    validation = api
+      .me()
+      .then(user => {
+        if (useSession.getState().status === 'authed') {
+          set({user});
+        }
+      })
+      .catch(async e => {
+        if (e instanceof ApiError && e.kind === 'unauthorized' && useSession.getState().status === 'authed') {
+          await endSession(set, true);
+        }
+      });
   },
 
   async signIn(t) {

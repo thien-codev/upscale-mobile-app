@@ -1,3 +1,4 @@
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import {launchImageLibrary, type Asset} from 'react-native-image-picker';
 import type {MediaKind, PickedMedia} from './limits';
 
@@ -39,5 +40,17 @@ export async function pickMedia(): Promise<PickResult> {
     return {error: res.errorMessage ?? 'Could not open your photos'};
   }
   const media = res.assets?.[0] ? assetToMedia(res.assets[0]) : null;
-  return media ? {media} : {error: 'Could not read the selected file'};
+  if (!media) {
+    return {error: 'Could not read the selected file'};
+  }
+  // Some pickers omit the size; 0 would skip the size limit and break resumable uploads.
+  if (!media.sizeBytes) {
+    try {
+      const st = await ReactNativeBlobUtil.fs.stat(media.uri.replace(/^file:\/\//, ''));
+      media.sizeBytes = Number(st.size) || 0;
+    } catch {
+      // keep 0; the server enforces its own limit
+    }
+  }
+  return {media};
 }

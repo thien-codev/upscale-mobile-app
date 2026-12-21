@@ -5,13 +5,13 @@ import Animated, {clamp, useAnimatedStyle, useSharedValue} from 'react-native-re
 import {colors} from '@/theme';
 import {Text} from './Text';
 
-type Props = {originalUri?: string; enhancedUri: string; aspectRatio?: number};
+type Props = {originalUri?: string; enhancedUri: string; aspectRatio?: number; onEnhancedError?: () => void};
 
 /**
  * Before/after slider. Gesture and clipping run on the UI thread (Reanimated worklets), so dragging
  * stays at display rate. The enhanced image is clipped by a masking view of animated width.
  */
-export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: Props) {
+export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4, onEnhancedError}: Props) {
   const width = useSharedValue(0);
   const x = useSharedValue(0); // divider position in px
   const start = useSharedValue(0);
@@ -37,7 +37,7 @@ export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: P
   const handle = useAnimatedStyle(() => ({transform: [{translateX: x.value - 17}]}));
 
   if (!originalUri) {
-    return <Image source={{uri: enhancedUri}} style={[styles.box, {aspectRatio}]} resizeMode="contain" accessibilityLabel="Enhanced result" />;
+    return <Image source={{uri: enhancedUri}} style={[styles.box, {aspectRatio}]} resizeMode="contain" accessibilityLabel="Enhanced result" onError={onEnhancedError} />;
   }
 
   return (
@@ -52,7 +52,7 @@ export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: P
         <Image source={{uri: originalUri}} style={StyleSheet.absoluteFill} resizeMode="contain" />
         <Animated.View style={[styles.mask, enhancedMask]}>
           <Animated.View style={[styles.inner, enhancedInner]}>
-            <Image source={{uri: enhancedUri}} style={StyleSheet.absoluteFill} resizeMode="contain" />
+            <Image source={{uri: enhancedUri}} style={StyleSheet.absoluteFill} resizeMode="contain" onError={onEnhancedError} />
           </Animated.View>
         </Animated.View>
         <Animated.View style={[styles.handleWrap, handle]} pointerEvents="none">

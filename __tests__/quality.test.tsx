@@ -80,7 +80,7 @@ test('downloaded results are removed on purge (one job, then all)', async () => 
   setToken('tok');
   (ReactNativeBlobUtil.config as jest.Mock).mockImplementation(() => ({
     fetch: () => {
-      const task = Promise.resolve({info: () => ({status: 200}), path: () => `/cache/${Math.random()}.png`}) as Promise<unknown> & {
+      const task = Promise.resolve({info: () => ({status: 200}), path: () => '/cache/x.png'}) as Promise<unknown> & {
         progress: jest.Mock;
         cancel: jest.Mock;
       };
@@ -95,5 +95,5 @@ test('downloaded results are removed on purge (one job, then all)', async () => 
   expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith(a.path);
   expect(ReactNativeBlobUtil.fs.unlink).not.toHaveBeenCalledWith(b.path);
   await purgeDownloads();
-  expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith(b.path);
+  expect(ReactNativeBlobUtil.fs.unlink).toHaveBeenCalledWith('/cache/results'); // the whole results folder
 });
