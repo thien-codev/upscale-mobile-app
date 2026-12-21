@@ -9,6 +9,8 @@ export type RequestOptions = {
   form?: Record<string, string | number | boolean | undefined>;
   /** multipart/form-data body */
   multipart?: FormData;
+  /** Extra request headers (for example `X-Job-Token` for guest jobs). */
+  headers?: Record<string, string>;
   /** `required` sends the token (and fails fast without one); `optional` sends it when present. */
   auth?: AuthMode;
   signal?: AbortSignal;
@@ -65,7 +67,7 @@ export function createApiClient(config: ApiClientConfig) {
       }
     }
 
-    const headers: Record<string, string> = {Accept: 'application/json'};
+    const headers: Record<string, string> = {Accept: 'application/json', ...opts.headers};
     let body: string | FormData | undefined;
     if (opts.json !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -134,7 +136,7 @@ export function createApiClient(config: ApiClientConfig) {
       }
     }
     if (!res.ok) {
-      const err = errorFromResponse(res.status, data);
+      const err = errorFromResponse(res.status, data, res.headers?.get?.('retry-after'));
       if (err.kind === 'unauthorized' && token && !retried && config.refresh) {
         // Access tokens are short-lived: refresh once and replay the request.
         if (await refreshOnce()) {

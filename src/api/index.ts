@@ -2,9 +2,11 @@ import type {z} from 'zod';
 import type {components} from './schema';
 import {ApiError} from './errors';
 import {ApiClient, RequestOptions} from './client';
+import {jobHeaders} from '@/state/jobTokens';
 import {
   type TokenResponse,
   checkoutSchema,
+  linksSchema,
   estimateSchema,
   plansSchema,
   tokenSchema,
@@ -19,7 +21,14 @@ export * from './schemas';
 
 type S = components['schemas'];
 export type UserResponse = S['UserResponse'];
-export type ProcessingJob = S['ProcessingJobResponse'];
+/** The generated spec predates these fields (see backend MOBILE_API.md). */
+export type ProcessingJob = S['ProcessingJobResponse'] & {
+  /** Guests only, returned once at creation: send as `X-Job-Token`. */
+  access_token?: string | null;
+  /** False once the stored result was deleted (retention) or the job did not complete. */
+  result_available?: boolean;
+  file_retention_hours?: number | null;
+};
 export type RegisterRequest = S['UserRegisterRequest'];
 export type LoginRequest = S['UserLoginRequest'];
 type EstimateBody = S['Body_estimate_credits_api_v1_jobs_credits_estimate_post'];
@@ -68,9 +77,12 @@ export function createEndpoints(c: ApiClient) {
       c.request<{items: ProcessingJob[]; next_cursor?: string | null}>('GET', `${base}/jobs`, {...o, query: {limit, cursor}, auth: 'required'}),
     deleteAllJobs: () => c.request('DELETE', `${base}/jobs`, {auth: 'required'}),
     getJob: (id: string, o?: RequestOptions) =>
-      c.request<ProcessingJob>('GET', `${base}/jobs/${id}`, {...o, auth: 'optional'}),
+      c.request<ProcessingJob>('GET', `${base}/jobs/${id}`, {...o, headers: {...jobHeaders(id), ...o?.headers}, auth: 'optional'}),
+    /** Signed preview, thumbnail and download URLs for a finished job (guests send their job token). */
+    links: async (id: string, o?: RequestOptions) =>
+      parse(linksSchema, await c.request('GET', `${base}/jobs/${id}/links`, {...o, headers: {...jobHeaders(id), ...o?.headers}, auth: 'optional'})),
     deleteJob: (id: string) => c.request<void>('DELETE', `${base}/jobs/${id}`, {auth: 'required'}),
-    cancelJob: (id: string) => c.request<void>('POST', `${base}/jobs/${id}/cancel`, {auth: 'required'}),
+    cancelJob: (id: string) => c.request<void>('POST', `${base}/jobs/${id}/cancel`, {auth: 'optional', headers: jobHeaders(id)}),
 
     wallet: async () => parse(walletSchema, await c.request('GET', `${base}/jobs/credits/wallet`, {auth: 'required'})),
     estimate: async (form: EstimateRequest, o?: RequestOptions) =>

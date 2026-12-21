@@ -60,3 +60,13 @@ export const plansSchema = z
   })
   .passthrough();
 export type Plans = z.infer<typeof plansSchema>;
+
+/** Signed, short-lived (about 5 minutes) URLs; no auth header needed. Range is supported. */
+export const linksSchema = z
+  .object({
+    download_url: z.string().url(),
+    thumbnail_url: z.string().url().nullish(),
+    preview_url: z.string().url().nullish(),
+  })
+  .passthrough();
+export type JobLinks = z.infer<typeof linksSchema>;

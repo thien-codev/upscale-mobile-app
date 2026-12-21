@@ -37,6 +37,9 @@ export function userMessage(e: unknown, fallback: string = strings.unknown): str
     const mb = e.details?.max_mb;
     return typeof mb === 'number' ? `This file is larger than the ${mb} MB limit.` : 'This file is too large.';
   }
+  if (e.status === 429 && e.retryAfterSeconds) {
+    return `Too many requests. Try again in ${e.retryAfterSeconds} s.`;
+  }
   if (e.code && byCode[e.code]) {
     return byCode[e.code];
   }

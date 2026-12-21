@@ -63,7 +63,18 @@ jest.mock('react-native-blob-util', () => ({
   default: {
     config: jest.fn(),
     wrap: jest.fn(p => p),
-    fs: {unlink: jest.fn(async () => undefined), slice: jest.fn(async () => undefined), dirs: {CacheDir: '/cache'}},
+    fs: {
+      unlink: jest.fn(async () => undefined),
+      slice: jest.fn(async () => undefined),
+      exists: jest.fn(async () => false),
+      isDir: jest.fn(async () => true),
+      mkdir: jest.fn(async () => undefined),
+      mv: jest.fn(async () => undefined),
+      ls: jest.fn(async () => []),
+      stat: jest.fn(async () => ({})),
+      df: jest.fn(async () => ({free: 10 * 1024 * 1024 * 1024})),
+      dirs: {CacheDir: '/cache'},
+    },
   },
 }));
 jest.mock('react-native-share', () => ({__esModule: true, default: {open: jest.fn()}}));

@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import {Button, Screen, Text} from '@/components';
+import {Button, JobResumeCards, Screen, Text} from '@/components';
 import {formatBytes, limitsSummary, validateMedia} from '@/media/limits';
 import {pickMedia} from '@/media/picker';
 import {useDraft} from '@/state/draft';
@@ -36,6 +36,7 @@ export default function HomeScreen() {
       <Text muted>
         Transform low-resolution media into stunning high-quality images and videos with powerful AI enhancement.
       </Text>
+      <JobResumeCards />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={media ? 'Choose a different photo or video' : 'Choose a photo or video'}

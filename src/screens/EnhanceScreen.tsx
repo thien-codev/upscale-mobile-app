@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, Switch, View} from 'react-native';
+import {Alert, StyleSheet, Switch, View} from 'react-native';
 import Slider from '@react-native-community/slider';
 import {useNavigation} from '@react-navigation/native';
 import {useNetInfo} from '@react-native-community/netinfo';
@@ -7,6 +7,7 @@ import {useQuery} from '@tanstack/react-query';
 import {api} from '@/api/instance';
 import {Button, Card, ProgressBar, Screen, SegmentedControl, Text} from '@/components';
 import {estimateCredits, formatCredits, walletBalance} from '@/features/credits';
+import {isMeteredConnection, METERED_WARN_BYTES} from '@/features/network';
 import {useUpload} from '@/features/useUpload';
 import {formatBytes} from '@/media/limits';
 import {useDraft} from '@/state/draft';
@@ -104,6 +105,18 @@ export default function EnhanceScreen() {
   };
 
   const enhance = async () => {
+    // A large upload on mobile data or Low Data Mode asks first; a cut-off upload continues where it stopped.
+    if (media.sizeBytes >= METERED_WARN_BYTES && (await isMeteredConnection())) {
+      const go = await new Promise<boolean>(resolve =>
+        Alert.alert('Upload on mobile data?', `This file is ${formatBytes(media.sizeBytes)} and you are not on Wi-Fi.`, [
+          {text: 'Wait for Wi-Fi', style: 'cancel', onPress: () => resolve(false)},
+          {text: 'Upload', onPress: () => resolve(true)},
+        ]),
+      );
+      if (!go) {
+        return;
+      }
+    }
     const job = await upload.start(media, settings);
     if (job) {
       nav.navigate('Processing', {jobId: job.id});

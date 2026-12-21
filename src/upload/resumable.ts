@@ -30,17 +30,25 @@ export type ResumableArgs = {
   sleep?: (ms: number) => Promise<void>;
   /** Consecutive transient failures tolerated before giving up. */
   maxFailures?: number;
+  /** Continue an upload the server already knows (after the app was closed). Falls back to a new upload if it is gone. */
+  resume?: UploadSession;
+  /** Called with everything needed to resume later, right after the server accepted the declaration. */
+  onSession?: (s: UploadSession) => void;
 };
+
+/** What must be kept on the device to continue an upload after the app was killed. */
+export type UploadSession = {uploadId: string; size: number; chunkSize: number; guestToken?: string | null};
 
 type UploadStatus = {upload_id: string; size: number; offset: number; chunk_size: number; access_token?: string | null};
 
-const isTransient = (e: unknown) => e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
+const isTransient = (e: unknown) =>
+  e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout' || e.status === 429 || e.status === 503);
 
 function ok(r: HttpResponse): HttpResponse {
   if (r.status >= 200 && r.status < 300) {
     return r;
   }
-  throw errorFromResponse(r.status, r.body);
+  throw errorFromResponse(r.status, r.body, r.headers['retry-after']);
 }
 
 /**
@@ -60,21 +68,45 @@ export async function resumableUpload(a: ResumableArgs): Promise<ProcessingJob> 
   };
 
   throwIfAborted();
-  const created = ok(
-    await transport.json('POST', '/uploads', {
-      json: {
-        filename: media.name,
-        size: media.sizeBytes,
-        scale: settings.scale,
-        denoise: settings.denoise,
-        sharpening: settings.sharpening,
-        face_enhance_enabled: settings.faceEnhance,
-        output_format: settings.outputFormat,
-      },
-    }),
-  ).body as UploadStatus;
+  let created: UploadStatus | undefined;
+  if (a.resume) {
+    // Ask the server how far it got; if it has forgotten this upload, start a new one.
+    const known = a.resume;
+    try {
+      const r = await transport.json('HEAD', `/uploads/${known.uploadId}`, {headers: known.guestToken ? {'X-Job-Token': known.guestToken} : {}});
+      if (r.status >= 200 && r.status < 300 && Number.isFinite(Number(r.headers['upload-offset']))) {
+        created = {
+          upload_id: known.uploadId,
+          size: known.size,
+          offset: Number(r.headers['upload-offset']),
+          chunk_size: known.chunkSize,
+          access_token: known.guestToken,
+        };
+      }
+    } catch (e) {
+      if (!(e instanceof ApiError) || !['not_found', 'client'].includes(e.kind)) {
+        throw e;
+      }
+    }
+  }
+  if (!created) {
+    created = ok(
+      await transport.json('POST', '/uploads', {
+        json: {
+          filename: media.name,
+          size: media.sizeBytes,
+          scale: settings.scale,
+          denoise: settings.denoise,
+          sharpening: settings.sharpening,
+          face_enhance_enabled: settings.faceEnhance,
+          output_format: settings.outputFormat,
+        },
+      }),
+    ).body as UploadStatus;
+  }
 
   a.onCreated?.();
+  a.onSession?.({uploadId: created.upload_id, size: created.size, chunkSize: created.chunk_size, guestToken: created.access_token});
   const id = created.upload_id;
   const base = `/uploads/${id}`;
   // Guests get a token once, at creation; every later call must carry it.
@@ -88,7 +120,10 @@ export async function resumableUpload(a: ResumableArgs): Promise<ProcessingJob> 
     const r = ok(await transport.json('HEAD', base, {headers: guest}));
     return Number(r.headers['upload-offset']);
   };
-  const backoff = (n: number) => sleep(Math.min(1000 * 2 ** (n - 1), 8000));
+  const backoff = (n: number, e?: unknown) => {
+    const wait = e instanceof ApiError && e.retryAfterSeconds ? e.retryAfterSeconds * 1000 : Math.min(1000 * 2 ** (n - 1), 8000);
+    return sleep(Math.min(wait, 60_000));
+  };
 
   a.onProgress?.(size ? offset / size : 0);
   while (offset < size) {
@@ -123,7 +158,7 @@ export async function resumableUpload(a: ResumableArgs): Promise<ProcessingJob> 
       if (!isTransient(e) || ++failures > maxFailures) {
         throw e;
       }
-      await backoff(failures);
+      await backoff(failures, e);
       try {
         offset = await serverOffset(); // bytes of the cut chunk that did arrive are kept
       } catch (e2) {
@@ -149,7 +184,7 @@ export async function resumableUpload(a: ResumableArgs): Promise<ProcessingJob> 
       if (!isTransient(e) || n > maxFailures) {
         throw e;
       }
-      await backoff(n);
+      await backoff(n, e);
     }
   }
 }
