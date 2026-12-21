@@ -14,6 +14,7 @@ export type RootStackParamList = {
   SignIn: undefined;
   Register: undefined;
   Transactions: undefined;
+  BuyCredits: undefined;
   DebugSettings: undefined;
 };
 

@@ -93,7 +93,7 @@ test('network failure, timeout and caller abort are distinct', async () => {
 test('estimate posts form-urlencoded; untyped responses are validated', async () => {
   const f = jest
     .fn()
-    .mockResolvedValueOnce(res(200, {credits: 12}))
+    .mockResolvedValueOnce(res(200, {credits_required: 12, breakdown: []}))
     .mockResolvedValueOnce(res(200, {supported_scales: [2, 4], options: [{scale: 2, label: 'HD', resolution: '1280x720'}]}))
     .mockResolvedValueOnce(res(200, {nope: true}));
   const {api} = setup(f, null);
@@ -102,4 +102,72 @@ test('estimate posts form-urlencoded; untyped responses are validated', async ()
   expect(f.mock.calls[0][1].body).toBe('file_size_mb=2&scale=2');
   await expect(api.supportedScales('image')).resolves.toMatchObject({supported_scales: [2, 4]});
   await expect(api.supportedScales('video')).rejects.toMatchObject({kind: 'parse'});
+});
+
+test('reads the backend error envelope: code, message and field details', async () => {
+  const f = jest.fn().mockResolvedValue(
+    res(402, {error: {code: 'insufficient_credits', message: 'Not enough credits', details: {required: 5}}}),
+  );
+  const {api} = setup(f);
+  await expect(api.wallet()).rejects.toMatchObject({
+    kind: 'client',
+    code: 'insufficient_credits',
+    message: 'Not enough credits',
+    details: {required: 5},
+  });
+  const g = jest.fn().mockResolvedValue(
+    res(422, {error: {code: 'validation_error', message: 'Invalid', details: {fields: [{field: 'email', message: 'bad email'}]}}}),
+  );
+  await expect(setup(g).api.wallet()).rejects.toMatchObject({kind: 'validation', fieldErrors: {email: ['bad email']}});
+});
+
+test('on 401 refreshes once, shares the refresh, replays with the new token', async () => {
+  let token: string | null = 'old';
+  const f = jest.fn().mockImplementation(async (_u: string, init: {headers: Record<string, string>}) =>
+    init.headers.Authorization === 'Bearer new'
+      ? res(200, {subscription_credits: 1, purchased_credits: 2, total_credits: 3})
+      : res(401, {error: {code: 'token_expired', message: 'expired', details: null}}),
+  );
+  const refresh = jest.fn().mockImplementation(async () => {
+    token = 'new';
+    return token;
+  });
+  const onUnauthorized = jest.fn();
+  const client = createApiClient({
+    getBaseUrl: () => 'http://api.test',
+    getToken: () => token,
+    refresh,
+    onUnauthorized,
+    fetchImpl: f as unknown as typeof fetch,
+  });
+  const api = createEndpoints(client);
+  const [a, b] = await Promise.all([api.wallet(), api.wallet()]);
+  expect(a.total_credits).toBe(3);
+  expect(b.total_credits).toBe(3);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(onUnauthorized).not.toHaveBeenCalled();
+});
+
+test('when refresh fails the 401 ends the session', async () => {
+  const f = jest.fn().mockResolvedValue(res(401, {error: {code: 'token_expired', message: 'x', details: null}}));
+  const onUnauthorized = jest.fn();
+  const client = createApiClient({
+    getBaseUrl: () => 'http://api.test',
+    getToken: () => 'old',
+    refresh: async () => null,
+    onUnauthorized,
+    fetchImpl: f as unknown as typeof fetch,
+  });
+  await expect(createEndpoints(client).wallet()).rejects.toMatchObject({kind: 'unauthorized', code: 'token_expired'});
+  expect(onUnauthorized).toHaveBeenCalledTimes(1);
+});
+
+test('transactions use cursor paging', async () => {
+  const f = jest.fn().mockResolvedValue(
+    res(200, {items: [{id: '1', type: 'purchase', amount: 30, description: null, created_at: '2026-01-01T00:00:00'}], next_cursor: 'abc'}),
+  );
+  const {api} = setup(f);
+  const page = await api.transactions(30, 'c1');
+  expect(page.next_cursor).toBe('abc');
+  expect(f.mock.calls[0][0]).toContain('limit=30&cursor=c1');
 });

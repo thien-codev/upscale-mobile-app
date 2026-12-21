@@ -165,6 +165,9 @@ export default function EnhanceScreen() {
             You need {formatCredits(cost! - balance!)} more credits for this job.
           </Text>
         ) : null}
+        {insufficient ? (
+          <Button title="Buy credits" variant="secondary" onPress={() => nav.navigate('BuyCredits')} />
+        ) : null}
       </Card>
 
       {uploading ? (

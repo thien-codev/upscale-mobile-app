@@ -4,6 +4,7 @@ import DebugSettingsScreen from '@/config/DebugSettingsScreen';
 import ProcessingScreen from '@/screens/ProcessingScreen';
 import RegisterScreen from '@/screens/RegisterScreen';
 import ResultScreen from '@/screens/ResultScreen';
+import BuyCreditsScreen from '@/screens/BuyCreditsScreen';
 import TransactionsScreen from '@/screens/TransactionsScreen';
 import SignInScreen from '@/screens/SignInScreen';
 import {colors} from '@/theme';
@@ -21,6 +22,7 @@ export function RootNavigator() {
       <Stack.Screen name="SignIn" component={SignInScreen} options={{presentation: 'card'}} />
       <Stack.Screen name="Register" component={RegisterScreen} />
       <Stack.Screen name="Transactions" component={TransactionsScreen} />
+      <Stack.Screen name="BuyCredits" component={BuyCreditsScreen} />
       {__DEV__ ? (
         <Stack.Screen name="DebugSettings" component={DebugSettingsScreen} options={{headerShown: true, title: 'Debug'}} />
       ) : null}

@@ -1,11 +1,11 @@
 import {setToken, getToken, fireUnauthorized} from '../src/auth/tokenState';
-import {saveToken, loadToken} from '../src/auth/tokenStorage';
+import {saveToken, loadToken, saveRefreshToken, loadRefreshToken} from '../src/auth/tokenStorage';
 
 import {api} from '../src/api/instance';
 import {useSession} from '../src/state/session';
 
 jest.mock('../src/api/instance', () => ({
-  api: {me: jest.fn(), logout: jest.fn()},
+  api: {me: jest.fn(), logout: jest.fn(), refresh: jest.fn()},
   apiClient: {resetUnauthorized: jest.fn()},
 }));
 
@@ -56,4 +56,24 @@ test('a 401 ends the session once and flags it expired', async () => {
   await new Promise<void>(r => setImmediate(() => r()));
   expect(useSession.getState().status).toBe('guest');
   expect(useSession.getState().sessionExpired).toBe(true);
+});
+
+test('bootstrap with an expired access token refreshes and rotates the refresh token', async () => {
+  await saveRefreshToken('r1', 3600);
+  (api.refresh as jest.Mock).mockResolvedValue({access_token: 'new', expires_in: 900, refresh_token: 'r2', refresh_expires_in: 3600});
+  (api.me as jest.Mock).mockResolvedValue(user);
+  await useSession.getState().bootstrap();
+  expect(api.refresh).toHaveBeenCalledWith('r1');
+  expect(useSession.getState().status).toBe('authed');
+  expect(await loadToken()).toBe('new');
+  expect(await loadRefreshToken()).toBe('r2');
+});
+
+test('sign-out clears both tokens', async () => {
+  await saveToken('tok', 3600);
+  await saveRefreshToken('r1', 3600);
+  (api.logout as jest.Mock).mockResolvedValue(undefined);
+  await useSession.getState().signOut();
+  expect(api.logout).toHaveBeenCalledWith('r1');
+  expect(await loadRefreshToken()).toBeNull();
 });
