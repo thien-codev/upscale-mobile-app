@@ -77,3 +77,38 @@ yarn-error.log
 .env
 .env.*
 !.env.example
+
+# Secrets and signing (never commit)
+!.env.example
+*.keystore
+!debug.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*.pem
+*.key
+*.db
+*.sqlite
+
+# Local tooling, logs, test output
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+/preview/
+/e2e-output/
+/junit.xml
+*.tsbuildinfo
+.eslintcache
+
+# Generated native build output
+android/.cpp/
+android/app/release/
+ios/build/
+ios/.xcode.env.local
+*.hprof
