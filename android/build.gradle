@@ -23,10 +23,13 @@ apply plugin: "com.facebook.react.rootproject"
 // Some libraries hardcode an older compileSdk (e.g. react-native-image-picker uses 35), but
 // fbjni requires 36+. Align every Android library to the root compileSdk.
 subprojects { subproject ->
-    subproject.afterEvaluate {
-        def android = subproject.extensions.findByName("android")
-        if (android != null && subproject.name != "app") {
-            android.compileSdkVersion rootProject.ext.compileSdkVersion
+    // :app (and any project the Gradle plugin already evaluated) keeps its own compileSdk.
+    if (subproject.name != "app" && !subproject.state.executed) {
+        subproject.afterEvaluate {
+            def android = subproject.extensions.findByName("android")
+            if (android != null) {
+                android.compileSdkVersion rootProject.ext.compileSdkVersion
+            }
         }
     }
 }
