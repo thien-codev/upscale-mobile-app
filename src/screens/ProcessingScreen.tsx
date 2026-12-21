@@ -4,6 +4,7 @@ import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query';
 import {ApiError} from '@/api';
 import {api} from '@/api/instance';
+import {userMessage} from '@/i18n/errors';
 import {Button, ProgressBar, Screen, Text} from '@/components';
 import {formatDuration, jobPhase} from '@/features/jobStatus';
 import {useJobPolling} from '@/features/useJobPolling';
@@ -39,7 +40,7 @@ export default function ProcessingScreen() {
       setConfirming(false);
     } catch (e) {
       setCancelError(
-        e instanceof ApiError && e.kind === 'unauthorized' ? 'Only signed-in users can cancel a job.' : 'Could not cancel. Try again.',
+        e instanceof ApiError && e.kind === 'unauthorized' ? 'Only signed-in users can cancel a job.' : userMessage(e, 'Could not cancel. Try again.'),
       );
     }
   };
@@ -76,7 +77,7 @@ export default function ProcessingScreen() {
       <Text muted>{phase === 'queued' ? 'Waiting in the queue' : 'Processing'}</Text>
       {isError && !job ? (
         <Text variant="small" style={styles.error}>
-          {error instanceof ApiError ? error.message : 'Could not load the job status.'}
+          {userMessage(error, 'Could not load the job status.')}
         </Text>
       ) : isError ? (
         <Text variant="small" style={styles.subtle}>

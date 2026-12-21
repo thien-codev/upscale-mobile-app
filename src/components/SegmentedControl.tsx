@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string | number>({options, value, onC
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, overflow: 'hidden'},
   item: {flex: 1, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingVertical: 12},
-  selected: {backgroundColor: colors.primary},
+  selected: {backgroundColor: colors.primaryDark},
   disabled: {opacity: 0.45},
   label: {fontFamily: fonts.body, fontSize: 15, color: colors.ink},
   labelSelected: {color: colors.onPrimary},

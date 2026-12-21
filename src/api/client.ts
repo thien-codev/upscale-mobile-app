@@ -25,6 +25,8 @@ export type ApiClientConfig = {
    * Returns the new token, or null when the session cannot be refreshed. Calls are shared.
    */
   refresh?: () => Promise<string | null>;
+  /** Reports whether the server is answering (false on a 5xx) after each response. */
+  onServerStatus?: (down: boolean, status?: number) => void;
   defaultTimeoutMs?: number;
   fetchImpl?: typeof fetch;
 };
@@ -118,6 +120,7 @@ export function createApiClient(config: ApiClientConfig) {
       opts.signal?.removeEventListener('abort', onExternalAbort);
     }
 
+    config.onServerStatus?.(res.status >= 500, res.status);
     if (res.status === 204) {
       return undefined as T;
     }

@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   knobText: {fontWeight: '600'},
   tag: {position: 'absolute', top: 10, backgroundColor: 'rgba(29,31,32,0.7)', color: colors.onPrimary, paddingHorizontal: 7, paddingVertical: 3, textTransform: 'uppercase'},
   tagLeft: {left: 10},
-  tagRight: {right: 10, backgroundColor: colors.primary},
+  tagRight: {right: 10, backgroundColor: colors.primaryDark},
 });

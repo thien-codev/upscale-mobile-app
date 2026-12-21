@@ -10,6 +10,7 @@ import {OfflineBanner} from '@/components';
 import {APP_VERSION, fetchAppConfig, needsUpdate} from '@/config/appConfig';
 import {loadApiBaseUrlOverride} from '@/config/env';
 import UpdateRequiredScreen from '@/screens/UpdateRequiredScreen';
+import {purgeDownloads} from '@/features/download';
 import {RootNavigator} from '@/navigation/RootNavigator';
 import {registerSignOutCleanup, useSession} from '@/state/session';
 import {useDraft} from '@/state/draft';
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 // Pause polling in the background and when offline.
 onlineManager.setEventListener(setOnline => NetInfo.addEventListener(s => setOnline(s.isConnected !== false && s.isInternetReachable !== false)));
 registerSignOutCleanup(() => {
+  purgeDownloads();
   queryClient.clear();
   useDraft.getState().reset();
 });

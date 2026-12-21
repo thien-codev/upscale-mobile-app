@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {AppState, StyleSheet, View} from 'react-native';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/api/instance';
-import {ApiError} from '@/api';
+import {userMessage} from '@/i18n/errors';
 import {Button, Card, Screen, Text} from '@/components';
 import {startPurchase} from '@/features/payments';
 import {colors} from '@/theme';
@@ -30,7 +30,7 @@ export default function BuyCreditsScreen() {
     try {
       await startPurchase(id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not open the payment page.');
+      setError(userMessage(e, 'Could not open the payment page.'));
     } finally {
       setBusy(null);
     }

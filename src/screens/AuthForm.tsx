@@ -4,6 +4,7 @@ import {useNavigation} from '@react-navigation/native';
 import {ApiError, type TokenResponse} from '@/api';
 import {api} from '@/api/instance';
 import {validateEmail, validatePassword, validateUsername} from '@/auth/validation';
+import {userMessage} from '@/i18n/errors';
 import {Button, Screen, Text, TextField} from '@/components';
 import {useSession} from '@/state/session';
 import {colors} from '@/theme';
@@ -49,9 +50,9 @@ export default function AuthForm({mode}: Props) {
           Object.fromEntries(Object.entries(e.fieldErrors).map(([k, v]) => [k, v.join(', ')])),
         );
       } else if (e instanceof ApiError && (e.kind === 'unauthorized' || e.kind === 'client')) {
-        setFormError(register ? e.message : 'Incorrect email or password');
+        setFormError(register ? userMessage(e) : 'Incorrect email or password');
       } else {
-        setFormError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+        setFormError(userMessage(e));
       }
     } finally {
       setBusy(false);

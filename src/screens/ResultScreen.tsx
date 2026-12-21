@@ -4,6 +4,7 @@ import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native'
 import {useQuery} from '@tanstack/react-query';
 import {ApiError} from '@/api';
 import {api} from '@/api/instance';
+import {userMessage} from '@/i18n/errors';
 import {Button, Card, CompareSlider, ProgressBar, Screen, Text} from '@/components';
 import {downloadResult, saveToLibrary, shareFile, type DownloadedResult} from '@/features/download';
 import type {RootStackParamList} from '@/navigation/types';
@@ -38,7 +39,7 @@ export default function ResultScreen() {
       setFile(await downloadResult(jobId, {extension: ext, onProgress: setProgress, signal: ac.signal}));
     } catch (e) {
       if (!(e instanceof ApiError && e.kind === 'aborted')) {
-        setMessage(e instanceof ApiError ? e.message : 'Download failed.');
+        setMessage(userMessage(e, 'Download failed.'));
       }
     } finally {
       setLoading(false);

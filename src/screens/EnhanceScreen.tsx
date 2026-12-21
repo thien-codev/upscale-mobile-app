@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {StyleSheet, Switch, View} from 'react-native';
 import Slider from '@react-native-community/slider';
 import {useNavigation} from '@react-navigation/native';
+import {useNetInfo} from '@react-native-community/netinfo';
 import {useQuery} from '@tanstack/react-query';
 import {api} from '@/api/instance';
 import {Button, Card, ProgressBar, Screen, SegmentedControl, Text} from '@/components';
@@ -23,6 +24,8 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export default function EnhanceScreen() {
   const nav = useNavigation();
+  const {isConnected, isInternetReachable} = useNetInfo();
+  const offline = isConnected === false || isInternetReachable === false;
   const {media, settings, patchSettings, reset} = useDraft();
   const authed = useSession(s => s.status === 'authed');
   const upload = useUpload();
@@ -188,7 +191,12 @@ export default function EnhanceScreen() {
               {upload.state.message}
             </Text>
           ) : null}
-          <Button title="Enhance" onPress={enhance} disabled={insufficient || settling} />
+          {offline ? (
+            <Text variant="small" style={styles.error} accessibilityLiveRegion="polite">
+              You are offline. Connect to the internet to start the upscale.
+            </Text>
+          ) : null}
+          <Button title="Enhance" onPress={enhance} disabled={insufficient || settling || offline} />
           <Button title="Choose another file" variant="secondary" onPress={reset} />
         </>
       )}
