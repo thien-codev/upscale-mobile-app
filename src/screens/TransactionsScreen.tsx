@@ -13,9 +13,9 @@ const PAGE = 30;
 export default function TransactionsScreen() {
   const q = useInfiniteQuery({
     queryKey: ['transactions'],
-    initialPageParam: 0,
+    initialPageParam: undefined as string | undefined,
     queryFn: ({pageParam}) => api.transactions(PAGE, pageParam),
-    getNextPageParam: (last, all) => (extractTransactions(last).length >= PAGE ? all.length * PAGE : undefined),
+    getNextPageParam: last => last.next_cursor ?? undefined,
   });
   const rows = q.data?.pages.flatMap(extractTransactions) ?? [];
   return (

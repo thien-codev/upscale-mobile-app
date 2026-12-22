@@ -1,11 +1,11 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {useQueryClient} from '@tanstack/react-query';
-import {ApiError} from '@/api';
 import {api} from '@/api/instance';
+import {userMessage} from '@/i18n/errors';
 import {Button, ProgressBar, Screen, Text} from '@/components';
-import {formatDuration, jobPhase} from '@/features/jobStatus';
+import {formatDuration, jobPhase, progressView} from '@/features/jobStatus';
 import {useJobPolling} from '@/features/useJobPolling';
 import type {RootStackParamList} from '@/navigation/types';
 import {colors} from '@/theme';
@@ -19,6 +19,12 @@ export default function ProcessingScreen() {
   const [cancelError, setCancelError] = useState<string>();
   const [now, setNow] = useState(Date.now());
   const phase = job ? jobPhase(job.status) : 'queued';
+  // When the percent last moved, so a long pause can be explained instead of looking frozen.
+  const change = useRef({percent: -1, at: Date.now()});
+  const percent = job?.progress_percentage ?? 0;
+  if (percent !== change.current.percent) {
+    change.current = {percent, at: Date.now()};
+  }
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -39,7 +45,7 @@ export default function ProcessingScreen() {
       setConfirming(false);
     } catch (e) {
       setCancelError(
-        e instanceof ApiError && e.kind === 'unauthorized' ? 'Only signed-in users can cancel a job.' : 'Could not cancel. Try again.',
+        userMessage(e, 'Could not cancel. Try again.'),
       );
     }
   };
@@ -47,6 +53,13 @@ export default function ProcessingScreen() {
   const goHome = () => nav.reset({index: 0, routes: [{name: 'Tabs'}]});
   const startedAt = job?.started_at ? Date.parse(job.started_at) : job ? Date.parse(job.created_at) : now;
   const elapsed = (now - startedAt) / 1000;
+
+  const view = progressView({
+    phase: phase === 'queued' ? 'queued' : 'processing',
+    percent,
+    estimateSeconds: job?.estimated_remaining_seconds,
+    secondsSinceChange: Math.max(0, (now - change.current.at) / 1000),
+  });
 
   if (phase === 'failed' || phase === 'cancelled') {
     return (
@@ -68,15 +81,17 @@ export default function ProcessingScreen() {
       <Text variant="h1" accessibilityRole="header">
         Enhancing your file
       </Text>
-      <ProgressBar progress={job && job.progress_percentage > 0 ? job.progress_percentage : undefined} />
+      <ProgressBar progress={view.percent} />
       <Text style={styles.mono} accessibilityLiveRegion="polite">
-        {job ? `Progress: ${job.progress_percentage}%` : 'Starting…'} · Elapsed: {formatDuration(elapsed)}
-        {job?.estimated_remaining_seconds ? ` · About ${formatDuration(job.estimated_remaining_seconds)} left` : ''}
+        {view.headline} · {formatDuration(elapsed)} elapsed
       </Text>
-      <Text muted>{phase === 'queued' ? 'Waiting in the queue' : 'Processing'}</Text>
+      {view.detail ? <Text muted>{view.detail}</Text> : null}
+      <Text variant="small" muted>
+        You can leave this screen. Your file keeps processing and appears in History when it is done.
+      </Text>
       {isError && !job ? (
         <Text variant="small" style={styles.error}>
-          {error instanceof ApiError ? error.message : 'Could not load the job status.'}
+          {userMessage(error, 'Could not load the job status.')}
         </Text>
       ) : isError ? (
         <Text variant="small" style={styles.subtle}>

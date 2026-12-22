@@ -1,11 +1,13 @@
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, Switch, View} from 'react-native';
+import {Alert, StyleSheet, Switch, View} from 'react-native';
 import Slider from '@react-native-community/slider';
 import {useNavigation} from '@react-navigation/native';
+import {useNetInfo} from '@react-native-community/netinfo';
 import {useQuery} from '@tanstack/react-query';
 import {api} from '@/api/instance';
 import {Button, Card, ProgressBar, Screen, SegmentedControl, Text} from '@/components';
 import {estimateCredits, formatCredits, walletBalance} from '@/features/credits';
+import {isMeteredConnection, METERED_WARN_BYTES} from '@/features/network';
 import {useUpload} from '@/features/useUpload';
 import {formatBytes} from '@/media/limits';
 import {useDraft} from '@/state/draft';
@@ -23,6 +25,8 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export default function EnhanceScreen() {
   const nav = useNavigation();
+  const {isConnected, isInternetReachable} = useNetInfo();
+  const offline = isConnected === false || isInternetReachable === false;
   const {media, settings, patchSettings, reset} = useDraft();
   const authed = useSession(s => s.status === 'authed');
   const upload = useUpload();
@@ -48,6 +52,16 @@ export default function EnhanceScreen() {
   });
   const wallet = useQuery({queryKey: ['wallet'], queryFn: api.wallet, enabled: authed});
 
+  // After a top-up the balance covers the job again: drop the old server refusal.
+  const {reset: resetUpload, state: uploadState} = upload;
+  useEffect(() => {
+    const c = estimateCredits(estimate.data);
+    const b = authed ? walletBalance(wallet.data) : null;
+    if (uploadState.phase === 'error' && uploadState.code === 'insufficient_credits' && c !== null && b !== null && b >= c) {
+      resetUpload();
+    }
+  }, [uploadState, estimate.data, wallet.data, authed, resetUpload]);
+
   // Guests can only use the free 2x tier; never leave a locked size selected.
   useEffect(() => {
     if (!authed && settings.scale > 2) {
@@ -69,7 +83,10 @@ export default function EnhanceScreen() {
 
   const cost = estimateCredits(estimate.data);
   const balance = authed ? walletBalance(wallet.data) : null;
-  const insufficient = cost !== null && balance !== null && balance < cost;
+  const clientShort = cost !== null && balance !== null && balance < cost;
+  // The server can also refuse for credits (balance changed elsewhere, stale estimate).
+  const serverShort = upload.state.phase === 'error' && upload.state.code === 'insufficient_credits';
+  const insufficient = clientShort || serverShort;
   const settling = debounced !== settings || estimate.isFetching;
   const uploading = upload.state.phase === 'uploading' || upload.state.phase === 'retrying';
 
@@ -88,6 +105,18 @@ export default function EnhanceScreen() {
   };
 
   const enhance = async () => {
+    // A large upload on mobile data or Low Data Mode asks first; a cut-off upload continues where it stopped.
+    if (media.sizeBytes >= METERED_WARN_BYTES && (await isMeteredConnection())) {
+      const go = await new Promise<boolean>(resolve =>
+        Alert.alert('Upload on mobile data?', `This file is ${formatBytes(media.sizeBytes)} and you are not on Wi-Fi.`, [
+          {text: 'Wait for Wi-Fi', style: 'cancel', onPress: () => resolve(false)},
+          {text: 'Upload', onPress: () => resolve(true)},
+        ]),
+      );
+      if (!go) {
+        return;
+      }
+    }
     const job = await upload.start(media, settings);
     if (job) {
       nav.navigate('Processing', {jobId: job.id});
@@ -162,7 +191,7 @@ export default function EnhanceScreen() {
         ) : null}
         {insufficient ? (
           <Text variant="small" style={styles.error} accessibilityLiveRegion="polite">
-            You need {formatCredits(cost! - balance!)} more credits for this job.
+            {clientShort ? `You need ${formatCredits(cost! - balance!)} more credits for this job.` : 'You do not have enough credits for this job.'}
           </Text>
         ) : null}
       </Card>
@@ -180,12 +209,22 @@ export default function EnhanceScreen() {
         </Card>
       ) : (
         <>
-          {upload.state.phase === 'error' ? (
+          {upload.state.phase === 'error' && !serverShort ? (
             <Text variant="small" style={styles.error} accessibilityLiveRegion="polite">
               {upload.state.message}
             </Text>
           ) : null}
-          <Button title="Enhance" onPress={enhance} disabled={insufficient || settling} />
+          {offline ? (
+            <Text variant="small" style={styles.error} accessibilityLiveRegion="polite">
+              You are offline. Connect to the internet to start the upscale.
+            </Text>
+          ) : null}
+          {insufficient ? (
+            // The file and settings stay in the draft, so coming back from a top-up lands here unchanged.
+            <Button title="Add credits" onPress={() => nav.navigate('BuyCredits')} />
+          ) : (
+            <Button title="Enhance" onPress={enhance} disabled={settling || offline} />
+          )}
           <Button title="Choose another file" variant="secondary" onPress={reset} />
         </>
       )}

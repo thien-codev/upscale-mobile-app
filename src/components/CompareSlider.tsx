@@ -5,13 +5,13 @@ import Animated, {clamp, useAnimatedStyle, useSharedValue} from 'react-native-re
 import {colors} from '@/theme';
 import {Text} from './Text';
 
-type Props = {originalUri?: string; enhancedUri: string; aspectRatio?: number};
+type Props = {originalUri?: string; enhancedUri: string; aspectRatio?: number; onEnhancedError?: () => void};
 
 /**
  * Before/after slider. Gesture and clipping run on the UI thread (Reanimated worklets), so dragging
  * stays at display rate. The enhanced image is clipped by a masking view of animated width.
  */
-export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: Props) {
+export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4, onEnhancedError}: Props) {
   const width = useSharedValue(0);
   const x = useSharedValue(0); // divider position in px
   const start = useSharedValue(0);
@@ -37,7 +37,7 @@ export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: P
   const handle = useAnimatedStyle(() => ({transform: [{translateX: x.value - 17}]}));
 
   if (!originalUri) {
-    return <Image source={{uri: enhancedUri}} style={[styles.box, {aspectRatio}]} resizeMode="contain" accessibilityLabel="Enhanced result" />;
+    return <Image source={{uri: enhancedUri}} style={[styles.box, {aspectRatio}]} resizeMode="contain" accessibilityLabel="Enhanced result" onError={onEnhancedError} />;
   }
 
   return (
@@ -52,7 +52,7 @@ export function CompareSlider({originalUri, enhancedUri, aspectRatio = 3 / 4}: P
         <Image source={{uri: originalUri}} style={StyleSheet.absoluteFill} resizeMode="contain" />
         <Animated.View style={[styles.mask, enhancedMask]}>
           <Animated.View style={[styles.inner, enhancedInner]}>
-            <Image source={{uri: enhancedUri}} style={StyleSheet.absoluteFill} resizeMode="contain" />
+            <Image source={{uri: enhancedUri}} style={StyleSheet.absoluteFill} resizeMode="contain" onError={onEnhancedError} />
           </Animated.View>
         </Animated.View>
         <Animated.View style={[styles.handleWrap, handle]} pointerEvents="none">
@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   knobText: {fontWeight: '600'},
   tag: {position: 'absolute', top: 10, backgroundColor: 'rgba(29,31,32,0.7)', color: colors.onPrimary, paddingHorizontal: 7, paddingVertical: 3, textTransform: 'uppercase'},
   tagLeft: {left: 10},
-  tagRight: {right: 10, backgroundColor: colors.primary},
+  tagRight: {right: 10, backgroundColor: colors.primaryDark},
 });

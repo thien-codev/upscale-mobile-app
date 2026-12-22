@@ -41,6 +41,7 @@ export default function AccountScreen() {
         <Card>
           <Text variant="strong">Credits</Text>
           <Text variant="hero">{balance !== null ? formatCredits(balance) : wallet.isError ? '—' : '…'}</Text>
+          <Button title="Buy credits" onPress={() => nav.navigate('BuyCredits')} />
           <Button title="Transactions" variant="secondary" onPress={() => nav.navigate('Transactions')} />
         </Card>
       ) : status === 'guest' ? (

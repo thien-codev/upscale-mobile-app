@@ -7,3 +7,4 @@ export * from './TextField';
 export * from './Screen';
 export * from './CompareSlider';
 export * from './OfflineBanner';
+export {JobResumeCards} from './JobResumeCards';

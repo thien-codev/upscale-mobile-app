@@ -1,9 +1,10 @@
 import React, {useCallback, useState} from 'react';
-import {Alert, StyleSheet, View} from 'react-native';
+import {Alert, Image, StyleSheet, View} from 'react-native';
 import {FlashList} from '@shopify/flash-list';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import {useMutation, useQueries, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type InfiniteData} from '@tanstack/react-query';
 import type {ProcessingJob} from '@/api';
+import {purgeDownloads} from '@/features/download';
 import {api} from '@/api/instance';
 import {Button, Card, Screen, Text} from '@/components';
 import {jobPhase} from '@/features/jobStatus';
@@ -11,7 +12,9 @@ import {listGuestJobs, removeGuestJob, type GuestJob} from '@/state/guestJobs';
 import {useSession} from '@/state/session';
 import {colors} from '@/theme';
 
-const HISTORY_LIMIT = 50; // GET /jobs has no offset or cursor, only `limit`.
+const PAGE_SIZE = 30; // GET /jobs pages with `limit` and `cursor` (next_cursor).
+type Page = {items: ProcessingJob[]; next_cursor?: string | null};
+const LIST_KEY = ['jobs', 'list'];
 
 export default function HistoryScreen() {
   const nav = useNavigation();
@@ -27,38 +30,56 @@ export default function HistoryScreen() {
     }, [authed]),
   );
 
-  const list = useQuery({queryKey: ['jobs'], queryFn: () => api.listJobs(HISTORY_LIMIT), enabled: authed});
+  const list = useInfiniteQuery({
+    queryKey: LIST_KEY,
+    queryFn: ({pageParam}) => api.listJobs(PAGE_SIZE, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: Page) => last.next_cursor ?? undefined,
+    enabled: authed,
+  });
+  // Coming back to History refreshes statuses, so a job that finished meanwhile is not shown as running.
+  useFocusEffect(
+    useCallback(() => {
+      if (authed) {
+        qc.invalidateQueries({queryKey: LIST_KEY});
+      }
+    }, [authed, qc]),
+  );
   const guestResults = useQueries({
     queries: guestJobs.map(g => ({queryKey: ['job', g.id], queryFn: () => api.getJob(g.id), enabled: !authed})),
   });
   const guestRows = guestResults.flatMap(r => (r.data ? [r.data] : []));
-  const rows: ProcessingJob[] = authed ? list.data ?? [] : guestRows;
+  const rows: ProcessingJob[] = authed ? list.data?.pages.flatMap(p => p.items) ?? [] : guestRows;
+  const without = (id?: string) => (old?: InfiniteData<Page>) =>
+    old && {...old, pages: old.pages.map(p => ({...p, items: id ? p.items.filter(j => j.id !== id) : []}))};
 
   const del = useMutation({
     mutationFn: (id: string) => (authed ? api.deleteJob(id) : removeGuestJob(id)),
     onMutate: async id => {
-      await qc.cancelQueries({queryKey: ['jobs']});
-      const prev = qc.getQueryData<ProcessingJob[]>(['jobs']);
-      qc.setQueryData<ProcessingJob[]>(['jobs'], old => old?.filter(j => j.id !== id));
+      await qc.cancelQueries({queryKey: LIST_KEY});
+      const prev = qc.getQueryData<InfiniteData<Page>>(LIST_KEY);
+      qc.setQueryData<InfiniteData<Page>>(LIST_KEY, without(id));
       setGuestJobs(g => g.filter(j => j.id !== id));
       return {prev};
     },
     onError: (_e, _id, ctx) => {
-      qc.setQueryData(['jobs'], ctx?.prev);
+      qc.setQueryData(LIST_KEY, ctx?.prev);
       Alert.alert('Could not delete', 'Please try again.');
     },
+    onSuccess: (_d, id) => purgeDownloads(id),
     onSettled: () => qc.invalidateQueries({queryKey: ['jobs']}),
   });
   const delAll = useMutation({
     mutationFn: () => api.deleteAllJobs(),
+    onSuccess: () => purgeDownloads(),
     onMutate: async () => {
-      await qc.cancelQueries({queryKey: ['jobs']});
-      const prev = qc.getQueryData<ProcessingJob[]>(['jobs']);
-      qc.setQueryData<ProcessingJob[]>(['jobs'], []);
+      await qc.cancelQueries({queryKey: LIST_KEY});
+      const prev = qc.getQueryData<InfiniteData<Page>>(LIST_KEY);
+      qc.setQueryData<InfiniteData<Page>>(LIST_KEY, without());
       return {prev};
     },
     onError: (_e, _v, ctx) => {
-      qc.setQueryData(['jobs'], ctx?.prev);
+      qc.setQueryData(LIST_KEY, ctx?.prev);
       Alert.alert('Could not delete', 'Please try again.');
     },
     onSettled: () => qc.invalidateQueries({queryKey: ['jobs']}),
@@ -106,7 +127,9 @@ export default function HistoryScreen() {
         <FlashList
           data={rows}
           keyExtractor={j => j.id}
-          refreshing={authed ? list.isRefetching : false}
+          refreshing={authed ? list.isRefetching && !list.isFetchingNextPage : false}
+          onEndReachedThreshold={0.5}
+          onEndReached={() => authed && list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
           onRefresh={authed ? () => list.refetch() : undefined}
           ListEmptyComponent={
             authed && list.isLoading ? (
@@ -127,8 +150,21 @@ export default function HistoryScreen() {
 const Row = React.memo(function HistoryRow({job, onOpen, onDelete}: {job: ProcessingJob; onOpen: (j: ProcessingJob) => void; onDelete: (j: ProcessingJob) => void}) {
   const phase = jobPhase(job.status);
   const active = phase === 'queued' || phase === 'processing' || phase === 'unknown';
+  const expired = phase === 'completed' && job.result_available === false;
+  // Thumbnails are small signed images, fetched only for rows that are on screen (FlashList mounts only those).
+  const thumb = useQuery({
+    queryKey: ['links', job.id],
+    queryFn: () => api.links(job.id),
+    enabled: phase === 'completed' && !expired,
+    staleTime: 3 * 60_000,
+    gcTime: 5 * 60_000,
+  });
+  const thumbUri = thumb.data?.thumbnail_url ?? undefined;
   return (
     <View style={styles.row}>
+      <View style={styles.thumb} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {thumbUri ? <Image source={{uri: thumbUri}} style={styles.thumbImage} resizeMode="cover" /> : null}
+      </View>
       <View style={styles.flex}>
         <Text variant="strong" numberOfLines={1} onPress={() => onOpen(job)} accessibilityRole="button" accessibilityLabel={`Open ${job.input_filename}`}>
           {job.input_filename}
@@ -137,7 +173,7 @@ const Row = React.memo(function HistoryRow({job, onOpen, onDelete}: {job: Proces
           {job.input_file_type} · {new Date(job.created_at).toLocaleString()}
         </Text>
         <Text variant="small" style={phase === 'failed' ? styles.error : styles.subtle}>
-          {active ? `${job.status} · ${job.progress_percentage}%` : job.status}
+          {expired ? 'expired' : active ? `${job.status} · ${job.progress_percentage}%` : job.status}
           {phase === 'failed' && job.error_message ? ` · ${job.error_message}` : ''}
         </Text>
       </View>
@@ -148,6 +184,8 @@ const Row = React.memo(function HistoryRow({job, onOpen, onDelete}: {job: Proces
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
+  thumb: {width: 56, height: 56, backgroundColor: colors.border, overflow: 'hidden'},
+  thumbImage: {width: 56, height: 56},
   header: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   small: {minHeight: 44, paddingHorizontal: 12},
   row: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border},

@@ -4,7 +4,10 @@ import {useNavigation} from '@react-navigation/native';
 import {ApiError, type TokenResponse} from '@/api';
 import {api} from '@/api/instance';
 import {validateEmail, validatePassword, validateUsername} from '@/auth/validation';
+import {userMessage} from '@/i18n/errors';
 import {Button, Screen, Text, TextField} from '@/components';
+import {currentProviders, signInWith, type SocialProvider} from '@/auth/social';
+import {useAppConfig} from '@/state/appConfig';
 import {useSession} from '@/state/session';
 import {colors} from '@/theme';
 
@@ -23,6 +26,24 @@ export default function AuthForm({mode}: Props) {
   const [busy, setBusy] = useState(false);
   const passwordRef = useRef<TextInputInstance>(null);
   const usernameRef = useRef<TextInputInstance>(null);
+
+  const features = useAppConfig(s => s.config?.features);
+  const providers = currentProviders(features);
+  const social = async (p: SocialProvider) => {
+    setBusy(true);
+    setFormError(undefined);
+    try {
+      const t = await signInWith(p);
+      if (t) {
+        await signIn(t);
+        nav.getParent()?.goBack?.() ?? nav.goBack();
+      }
+    } catch (e) {
+      setFormError(userMessage(e, 'Could not sign in. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     const next = {
@@ -49,9 +70,9 @@ export default function AuthForm({mode}: Props) {
           Object.fromEntries(Object.entries(e.fieldErrors).map(([k, v]) => [k, v.join(', ')])),
         );
       } else if (e instanceof ApiError && (e.kind === 'unauthorized' || e.kind === 'client')) {
-        setFormError(register ? e.message : 'Incorrect email or password');
+        setFormError(register ? userMessage(e) : 'Incorrect email or password');
       } else {
-        setFormError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+        setFormError(userMessage(e));
       }
     } finally {
       setBusy(false);
@@ -124,6 +145,22 @@ export default function AuthForm({mode}: Props) {
         </Text>
       ) : null}
       <Button title={register ? 'Create account' : 'Sign in'} onPress={submit} loading={busy} />
+      {providers.length ? (
+        <View style={styles.social}>
+          <Text variant="small" muted style={styles.or}>
+            or
+          </Text>
+          {providers.map(p => (
+            <Button
+              key={p}
+              title={p === 'google' ? 'Continue with Google' : 'Continue with Apple'}
+              variant={p === 'apple' ? 'dark' : 'secondary'}
+              onPress={() => social(p)}
+              disabled={busy}
+            />
+          ))}
+        </View>
+      ) : null}
       <View style={styles.footer}>
         <Pressable
           accessibilityRole="link"
@@ -142,4 +179,6 @@ const styles = StyleSheet.create({
   link: {minHeight: 44, justifyContent: 'center'},
   back: {color: colors.primaryDark},
   footer: {flexDirection: 'row', justifyContent: 'space-between'},
+  social: {gap: 12},
+  or: {textAlign: 'center'},
 });

@@ -34,7 +34,7 @@ export function Button({title, onPress, variant = 'primary', disabled, loading, 
 
 const styles = StyleSheet.create({
   base: {minHeight: MIN_TOUCH, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16},
-  primary: {backgroundColor: colors.primary},
+  primary: {backgroundColor: colors.primaryDark}, // light text on #5980a6 is only 3.7:1; on this 5.8:1
   dark: {backgroundColor: colors.ink},
   secondary: {borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: 'transparent'},
   disabled: {opacity: 0.45},

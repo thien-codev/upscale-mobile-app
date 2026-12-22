@@ -13,6 +13,9 @@ export const env = {
   appEnv: (Config.APP_ENV ?? 'development') as AppEnv,
   defaultApiBaseUrl: mapLocalhostForAndroid(configured),
   stripePublishableKey: Config.STRIPE_PUBLISHABLE_KEY ?? '',
+  // Native Google sign-in: the web client ID (used by Android and for the backend audience) and the iOS client ID.
+  googleWebClientId: Config.GOOGLE_WEB_CLIENT_ID ?? '',
+  googleIosClientId: Config.GOOGLE_IOS_CLIENT_ID ?? '',
 };
 
 let override: string | null = null;
