@@ -22,6 +22,13 @@ export function availableProviders(
   return [...(google ? (['google'] as const) : []), ...(apple ? (['apple'] as const) : [])];
 }
 
+/** Buttons always shown, so sign-in and sign-up offer the same choices: Google everywhere, Apple on iOS. */
+export const visibleProviders = (os: string): SocialProvider[] => (os === 'ios' ? ['google', 'apple'] : ['google']);
+
+/** What to tell a person who taps a provider that is not set up yet (server flag or app client IDs missing). */
+export const notReadyMessage = (p: SocialProvider) =>
+  p === 'google' ? 'Google sign-in is not available yet. Use your email for now.' : 'Sign in with Apple is not available yet. Use your email for now.';
+
 export const currentProviders = (features: Record<string, boolean> | undefined) =>
   availableProviders(features, {
     os: Platform.OS,
