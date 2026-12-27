@@ -30,7 +30,8 @@ export type ProcessingJob = S['ProcessingJobResponse'] & {
   file_retention_hours?: number | null;
 };
 export type RegisterRequest = S['UserRegisterRequest'];
-export type LoginRequest = S['UserLoginRequest'];
+/** The backend accepts a username or an email in `username` (`email` is kept for older clients). */
+export type LoginRequest = {username: string; password: string};
 type EstimateBody = S['Body_estimate_credits_api_v1_jobs_credits_estimate_post'];
 /** Only `file_size_mb` is required; the server fills the other defaults. */
 export type EstimateRequest = Partial<EstimateBody> & Pick<EstimateBody, 'file_size_mb'>;
