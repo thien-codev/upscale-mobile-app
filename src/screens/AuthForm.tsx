@@ -1,12 +1,12 @@
 import React, {useRef, useState} from 'react';
-import {Pressable, StyleSheet, View, type TextInputInstance} from 'react-native';
+import {Platform, Pressable, StyleSheet, View, type TextInputInstance} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {ApiError, type TokenResponse} from '@/api';
 import {api} from '@/api/instance';
 import {validateEmail, validatePassword, validateUsername} from '@/auth/validation';
 import {userMessage} from '@/i18n/errors';
 import {Button, Screen, Text, TextField} from '@/components';
-import {currentProviders, signInWith, type SocialProvider} from '@/auth/social';
+import {currentProviders, notReadyMessage, signInWith, visibleProviders, type SocialProvider} from '@/auth/social';
 import {useAppConfig} from '@/state/appConfig';
 import {useSession} from '@/state/session';
 import {colors} from '@/theme';
@@ -28,15 +28,26 @@ export default function AuthForm({mode}: Props) {
   const usernameRef = useRef<TextInputInstance>(null);
 
   const features = useAppConfig(s => s.config?.features);
-  const providers = currentProviders(features);
+  const ready = currentProviders(features);
+  const providers = visibleProviders(Platform.OS);
+  /** Leaves the whole sign-in / sign-up flow, back to where the person started (never to the other auth screen). */
+  const finish = () => {
+    // Pops SignIn and Register together: back to the tab the person was on.
+    const stack = nav as unknown as {popToTop?: () => void};
+    stack.popToTop ? stack.popToTop() : nav.goBack();
+  };
   const social = async (p: SocialProvider) => {
-    setBusy(true);
     setFormError(undefined);
+    if (!ready.includes(p)) {
+      setFormError(notReadyMessage(p));
+      return;
+    }
+    setBusy(true);
     try {
       const t = await signInWith(p);
       if (t) {
         await signIn(t);
-        nav.getParent()?.goBack?.() ?? nav.goBack();
+        finish();
       }
     } catch (e) {
       setFormError(userMessage(e, 'Could not sign in. Try again.'));
@@ -60,10 +71,10 @@ export default function AuthForm({mode}: Props) {
     setBusy(true);
     try {
       const t: TokenResponse = register
-        ? await api.register({email: email.trim(), password, username: username.trim() || null})
+        ? await api.register({email: email.trim(), password, username: username.trim()})
         : await api.login({email: email.trim(), password});
       await signIn(t);
-      nav.getParent()?.goBack?.() ?? nav.goBack();
+      finish();
     } catch (e) {
       if (e instanceof ApiError && e.kind === 'validation') {
         setErrors(
@@ -93,7 +104,7 @@ export default function AuthForm({mode}: Props) {
         {register ? 'Create account' : 'Sign in'}
       </Text>
       <Text variant="small" muted>
-        Sign in to keep your results and see your processing history.
+        {register ? 'Create an account to keep your results and see your processing history.' : 'Sign in to keep your results and see your processing history.'}
       </Text>
       <TextField
         label="Email"
@@ -128,12 +139,13 @@ export default function AuthForm({mode}: Props) {
           </Text>
           <TextField
             ref={usernameRef}
-            label="Username (optional)"
+            label="Username"
             value={username}
             onChangeText={setUsername}
             error={errors.username}
             autoCapitalize="none"
             autoComplete="username-new"
+            placeholder="3 to 50 letters, digits, _ . -"
             returnKeyType="go"
             onSubmitEditing={submit}
           />

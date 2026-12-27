@@ -1,7 +1,7 @@
 import {appleAuth} from '@invertase/react-native-apple-authentication';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {api} from '../src/api/instance';
-import {availableProviders, signInWithApple, signInWithGoogle} from '../src/auth/social';
+import {availableProviders, notReadyMessage, signInWithApple, signInWithGoogle, visibleProviders} from '../src/auth/social';
 
 jest.mock('../src/api/instance', () => ({api: {googleToken: jest.fn(), appleSignIn: jest.fn()}}));
 jest.mock('../src/config/env', () => ({env: {googleWebClientId: 'web-id', googleIosClientId: 'ios-id'}}));
@@ -27,6 +27,17 @@ describe('availableProviders', () => {
   test('ios hides Google when Apple is not available', () => {
     expect(availableProviders({google_sign_in: true}, {os: 'ios', ...ids})).toEqual([]);
     expect(availableProviders({google_sign_in: true, apple_sign_in: true}, {os: 'ios', ...ids, appleSupported: false})).toEqual([]);
+  });
+});
+
+describe('visibleProviders', () => {
+  test('sign-in and sign-up always offer Google, and Apple on iOS', () => {
+    expect(visibleProviders('android')).toEqual(['google']);
+    expect(visibleProviders('ios')).toEqual(['google', 'apple']);
+  });
+  test('a provider that is not set up gets a clear message', () => {
+    expect(notReadyMessage('google')).toMatch(/Google/);
+    expect(notReadyMessage('apple')).toMatch(/Apple/);
   });
 });
 
