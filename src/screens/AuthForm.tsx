@@ -58,7 +58,8 @@ export default function AuthForm({mode}: Props) {
 
   const submit = async () => {
     const next = {
-      email: validateEmail(email),
+      // Sign in takes an email or a username; sign up needs a real email.
+      email: register ? validateEmail(email) : email.trim() ? undefined : 'Enter your email or username',
       // Sign in only checks presence; the server owns credential rules.
       password: register ? validatePassword(password) : password ? undefined : 'Enter your password',
       username: register ? validateUsername(username) : undefined,
@@ -72,7 +73,7 @@ export default function AuthForm({mode}: Props) {
     try {
       const t: TokenResponse = register
         ? await api.register({email: email.trim(), password, username: username.trim()})
-        : await api.login({email: email.trim(), password});
+        : await api.login({username: email.trim(), password});
       await signIn(t);
       finish();
     } catch (e) {
@@ -81,7 +82,7 @@ export default function AuthForm({mode}: Props) {
           Object.fromEntries(Object.entries(e.fieldErrors).map(([k, v]) => [k, v.join(', ')])),
         );
       } else if (e instanceof ApiError && (e.kind === 'unauthorized' || e.kind === 'client')) {
-        setFormError(register ? userMessage(e) : 'Incorrect email or password');
+        setFormError(register ? userMessage(e) : 'Incorrect email, username or password');
       } else {
         setFormError(userMessage(e));
       }
@@ -107,17 +108,17 @@ export default function AuthForm({mode}: Props) {
         {register ? 'Create an account to keep your results and see your processing history.' : 'Sign in to keep your results and see your processing history.'}
       </Text>
       <TextField
-        label="Email"
+        label={register ? 'Email' : 'Email or username'}
         value={email}
         onChangeText={setEmail}
         error={errors.email}
-        keyboardType="email-address"
+        keyboardType={register ? 'email-address' : 'default'}
         autoCapitalize="none"
         autoComplete="email"
         textContentType="username"
         returnKeyType="next"
         onSubmitEditing={() => passwordRef.current?.focus()}
-        placeholder="you@example.com"
+        placeholder={register ? 'you@example.com' : 'you@example.com or username'}
       />
       <TextField
         ref={passwordRef}

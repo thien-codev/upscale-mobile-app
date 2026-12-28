@@ -73,3 +73,35 @@ test('sign-in and sign-up both offer Google, and a provider that is not set up e
   await press(tree, 'Continue with Google');
   expect(text(tree)).toContain('Google sign-in is not available yet');
 });
+
+test('sign-in accepts a username as well as an email and sends it as `username`', async () => {
+  (api.login as jest.Mock).mockResolvedValue(tokens);
+  const tree = await render('signin');
+  expect(text(tree)).toContain('Email or username');
+  await ReactTestRenderer.act(async () => {
+    field(tree, 'Email or username').props.onChangeText(' alex_99 ');
+    field(tree, 'Password').props.onChangeText('whatever');
+  });
+  await press(tree, 'Sign in');
+  expect(api.login).toHaveBeenCalledWith({username: 'alex_99', password: 'whatever'});
+  expect(useSession.getState().status).toBe('authed');
+});
+
+test('sign-in with nothing typed asks for the email or username', async () => {
+  const tree = await render('signin');
+  await press(tree, 'Sign in');
+  expect(api.login).not.toHaveBeenCalled();
+  expect(text(tree)).toContain('Enter your email or username');
+});
+
+test('sign-up still needs a real email', async () => {
+  const tree = await render('register');
+  await ReactTestRenderer.act(async () => {
+    field(tree, 'Email').props.onChangeText('not-an-email');
+    field(tree, 'Password').props.onChangeText('Secret123');
+    field(tree, 'Username').props.onChangeText('alex');
+  });
+  await press(tree, 'Create account');
+  expect(api.register).not.toHaveBeenCalled();
+  expect(text(tree)).toContain('Enter a valid email address');
+});
